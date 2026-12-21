@@ -5,7 +5,6 @@ import {
   ChevronDown,
   ChevronUp,
   MessageSquare,
-  FileText,
   User,
 } from 'lucide-react';
 import { AnimatePresence, motion } from 'motion/react';
@@ -21,9 +20,6 @@ interface JobFeedCardProps {
   onToggleExpand: () => void;
   onViewProfile?: () => void;
   onChatNow?: () => void;
-  onSubmitQuote?: () => void;
-  alreadyQuoted?: boolean;
-  canQuote?: boolean;
   isOwnJob?: boolean;
   actionHint?: string;
 }
@@ -35,9 +31,6 @@ export function JobFeedCard({
   onToggleExpand,
   onViewProfile,
   onChatNow,
-  onSubmitQuote,
-  alreadyQuoted,
-  canQuote = true,
   isOwnJob = false,
   actionHint,
 }: JobFeedCardProps) {
@@ -195,7 +188,7 @@ export function JobFeedCard({
                 </span>
               </div>
 
-              {actionHint && !canQuote && !isOwnJob && (
+              {actionHint && !isOwnJob && (
                 <p className="text-xs text-[var(--bc-text-secondary)]">{actionHint}</p>
               )}
 
@@ -223,17 +216,6 @@ export function JobFeedCard({
                     </button>
                   )}
 
-                  {canQuote && onSubmitQuote && !isOwnJob && (
-                    <button
-                      type="button"
-                      onClick={onSubmitQuote}
-                      disabled={alreadyQuoted}
-                      className="bc-btn-secondary inline-flex items-center gap-1.5 px-3.5 py-2 min-h-[40px] rounded-xl disabled:opacity-50 text-xs font-medium whitespace-nowrap cursor-pointer"
-                    >
-                      <FileText className="w-3.5 h-3.5 text-[#2684FF]" />
-                      <span>{alreadyQuoted ? t('Quote Sent') : t('Submit Quote')}</span>
-                    </button>
-                  )}
                 </div>
 
                 <button

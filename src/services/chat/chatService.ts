@@ -22,8 +22,9 @@ import { ChatMessage, Conversation } from '../../types/marketplace';
 import { sanitizeText, VALIDATION_LIMITS } from '../../utils/validation';
 import { createNotification } from '../notifications/notificationService';
 
-export function buildConversationId(customerId: string, professionalId: string): string {
-  return [customerId, professionalId].sort().join('__');
+export function buildConversationId(customerId: string, professionalId: string, jobId?: string): string {
+  const participants = [customerId, professionalId].sort().join('__');
+  return jobId ? `${participants}__job_${jobId}` : participants;
 }
 
 function normalizeParticipantName(rawName: string | undefined, fallback: string): string {
@@ -40,12 +41,15 @@ export async function ensureConversation(params: {
   professionalPhoto?: string;
   jobId?: string;
 }): Promise<Conversation> {
-  const convId = buildConversationId(params.customerId, params.professionalId);
+  const convId = buildConversationId(params.customerId, params.professionalId, params.jobId);
   const path = `conversations/${convId}`;
   try {
     const ref = doc(db, 'conversations', convId);
     const snap = await getDoc(ref);
     if (snap.exists()) {
+      if (params.jobId && !(snap.data()?.jobId as string | undefined)) {
+        await updateDoc(ref, { jobId: params.jobId, updatedAt: serverTimestamp() });
+      }
       return { id: snap.id, ...(snap.data() as Omit<Conversation, 'id'>) };
     }
 
@@ -211,6 +215,7 @@ export async function sendChatMessage(params: {
       text: cleanText,
       imageUrl: params.imageUrl || '',
       ...(isOffer ? {
+        ...(params.conversation.jobId ? { jobId: params.conversation.jobId } : {}),
         type: isHireRequest ? 'hire_request' : 'offer',
         offerAmount: params.offerAmount,
         offerCurrency: 'EUR',

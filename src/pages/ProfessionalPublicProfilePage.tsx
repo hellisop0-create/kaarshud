@@ -157,19 +157,6 @@ export function ProfessionalPublicProfilePage() {
               <MessageSquare className="w-4 h-4" />
               <span>{t('Message')} {pro.fullName.split(' ')[0]}</span>
             </button>
-            <button
-              type="button"
-              onClick={() => {
-                if (!firebaseUser) {
-                  openLoginRequiredModal({ type: 'navigate', path: '/customer/post-job' });
-                  return;
-                }
-                navigate('/customer/post-job');
-              }}
-              className="bc-btn-secondary inline-flex items-center gap-2 px-4 py-2.5 min-h-[44px] rounded-xl text-sm font-medium whitespace-nowrap shrink-0 cursor-pointer"
-            >
-              <span>{t('Request a Quote')}</span>
-            </button>
           </div>
         </div>
 

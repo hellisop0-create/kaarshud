@@ -169,6 +169,7 @@ export interface Conversation {
 export interface ChatMessage {
   id: string;
   conversationId: string;
+  jobId?: string;
   senderId: string;
   senderName: string;
   text?: string;

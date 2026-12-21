@@ -63,6 +63,7 @@ type AdminTab =
   | 'marketplace'
   | 'deals'
   | 'workdone'
+  | 'closeddeals'
   | 'settings'
   | 'logs';
 
@@ -151,6 +152,7 @@ export function AdminDashboardPage() {
   const [bookings, setBookings] = useState<Booking[]>([]);
   const [dealOffers, setDealOffers] = useState<ChatMessage[]>([]);
   const [workDoneReports, setWorkDoneReports] = useState<WorkCompletionReport[]>([]);
+  const [workDoneFilter, setWorkDoneFilter] = useState<'pending' | 'awaiting' | 'done'>('awaiting');
   const [dealOffersLoadError, setDealOffersLoadError] = useState('');
   const [reviews, setReviews] = useState<Review[]>([]);
   const [promotions, setPromotions] = useState<LevelUpgradeRequest[]>([]);
@@ -180,7 +182,7 @@ export function AdminDashboardPage() {
   useEffect(() => {
     const paramTab = searchParams.get('tab') as AdminTab;
     if (
-      ['overview', 'professionals', 'promotions', 'customers', 'marketplace', 'deals', 'workdone', 'settings', 'logs'].includes(
+      ['overview', 'professionals', 'promotions', 'customers', 'marketplace', 'deals', 'workdone', 'closeddeals', 'settings', 'logs'].includes(
         paramTab
       )
     ) {
@@ -355,6 +357,7 @@ export function AdminDashboardPage() {
     { id: 'marketplace', label: 'Marketplace', icon: Layers },
     { id: 'deals', label: 'Deal Offers', icon: Handshake },
     { id: 'workdone', label: 'Work Done', icon: Check },
+    { id: 'closeddeals', label: 'Closed Deals', icon: Check },
     { id: 'settings', label: 'Settings', icon: Settings },
     { id: 'logs', label: 'Audit Logs', icon: ClipboardList },
   ];
@@ -405,6 +408,17 @@ export function AdminDashboardPage() {
       const bTime = b.createdAt && 'toDate' in b.createdAt ? b.createdAt.toDate().getTime() : 0;
       return bTime - aTime;
     });
+  const pendingHireRequests = hireRequests.filter(
+    (request) => !workDoneReports.some((report) => report.requestId === request.id)
+  );
+  const filteredWorkDoneReports = [...workDoneReports]
+    .filter((report) => (workDoneFilter === 'done' ? Boolean(report.rating) : workDoneFilter === 'awaiting' ? !report.rating : false))
+    .sort((a, b) => {
+      const aTime = a.createdAt && 'toDate' in a.createdAt ? a.createdAt.toDate().getTime() : a.createdAt instanceof Date ? a.createdAt.getTime() : 0;
+      const bTime = b.createdAt && 'toDate' in b.createdAt ? b.createdAt.toDate().getTime() : b.createdAt instanceof Date ? b.createdAt.getTime() : 0;
+      return bTime - aTime;
+    });
+  const closedBookings = bookings.filter((booking) => booking.status === 'completed');
 
   return (
     <div className="max-w-[1280px] mx-auto px-4 sm:px-6 py-8">
@@ -913,11 +927,39 @@ export function AdminDashboardPage() {
             <section className="bc-surface min-w-0 overflow-hidden rounded-2xl p-4 sm:p-6 space-y-4">
               <div>
                 <h2 className="text-xl font-bold text-[var(--bc-text-primary)]">Work Done Reports</h2>
-                <p className="text-xs text-[var(--bc-text-secondary)] mt-1">Clients who confirmed that their hired work is complete.</p>
+                <p className="text-xs text-[var(--bc-text-secondary)] mt-1">Clients who confirmed that their hired work is complete. Reports awaiting review are shown here.</p>
               </div>
-              {hireRequests.length === 0 ? <p className="py-5 text-sm text-[var(--bc-text-secondary)]">No hire requests yet.</p> : (
+              <div className="flex flex-wrap gap-2">
+                {([
+                  ['pending', 'Pending', pendingHireRequests.length],
+                  ['awaiting', 'Awaiting Review', workDoneReports.filter((report) => !report.rating).length],
+                  ['done', 'Done', workDoneReports.filter((report) => Boolean(report.rating)).length],
+                ] as const).map(([key, label, count]) => (
+                  <button
+                    key={key}
+                    type="button"
+                    onClick={() => setWorkDoneFilter(key)}
+                    className={`rounded-lg px-3 py-2 text-xs font-semibold ${workDoneFilter === key ? 'bc-btn-primary' : 'bg-[var(--bc-bg-elevated)] text-[var(--bc-text-secondary)]'}`}
+                  >
+                    {label} ({count})
+                  </button>
+                ))}
+              </div>
+              {workDoneFilter !== 'pending' && filteredWorkDoneReports.length > 0 && (
+                <div className="divide-y divide-[var(--bc-border)] rounded-xl border border-[var(--bc-border)] px-4">
+                  {filteredWorkDoneReports.map((report) => (
+                    <div key={report.id} className="py-4 space-y-1">
+                      <p className="font-semibold text-[var(--bc-text-primary)]">{report.customerName} ↔ {report.professionalName}</p>
+                      <p className="text-sm text-[var(--bc-text-primary)]">{report.workDetails || 'Completed hired work'}</p>
+                      <p className="text-xs text-[var(--bc-text-secondary)]">{formatCurrency(report.amount)} · Scheduled: {report.scheduledTime || 'Not specified'}</p>
+                      <span className="inline-flex rounded-full bg-[#F5B942]/10 px-3 py-1 text-xs font-semibold text-[#F5B942]">{report.rating ? `Reviewed: ${report.rating}/5` : 'Awaiting review'}</span>
+                    </div>
+                    ))}
+                </div>
+              )}
+              {workDoneFilter === 'pending' && (pendingHireRequests.length === 0 ? <p className="py-5 text-sm text-[var(--bc-text-secondary)]">No pending work yet.</p> : (
                 <div className="divide-y divide-[var(--bc-border)]">
-                  {hireRequests.map((request) => {
+                  {pendingHireRequests.map((request) => {
                     const report = workDoneReports.find((item) => item.requestId === request.id);
                     const today = new Date();
                     const todayKey = [today.getFullYear(), String(today.getMonth() + 1).padStart(2, '0'), String(today.getDate()).padStart(2, '0')].join('-');
@@ -933,6 +975,75 @@ export function AdminDashboardPage() {
                     </div>
                     );
                   })}
+                </div>
+              ))}
+            </section>
+          ) : tab === 'closeddeals' ? (
+            <section className="bc-surface min-w-0 overflow-hidden rounded-2xl p-4 sm:p-6 space-y-4">
+              <div>
+                <h2 className="text-xl font-bold text-[var(--bc-text-primary)]">Closed Deals</h2>
+                <p className="text-xs text-[var(--bc-text-secondary)] mt-1">
+                  Completed jobs and the customer, worker, and final agreed amount for each deal.
+                </p>
+              </div>
+              {closedBookings.length === 0 && workDoneReports.length === 0 ? (
+                <p className="py-5 text-sm text-[var(--bc-text-secondary)]">No closed deals yet.</p>
+              ) : (
+                <div className="space-y-4">
+                  {workDoneReports.map((report) => {
+                    const customer = users.find((user) => user.uid === report.customerId);
+                    const worker = professionals.find((pro) => pro.userId === report.professionalId);
+                    return (
+                      <article key={`report-${report.id}`} className="rounded-xl border border-[var(--bc-border)] p-4 space-y-3">
+                        <div className="flex flex-wrap items-start justify-between gap-3">
+                          <div><h3 className="font-semibold text-[var(--bc-text-primary)]">{report.workDetails || 'Completed hired work'}</h3><p className="text-xs text-[var(--bc-text-secondary)]">Chat deal · Closed</p></div>
+                          <span className="rounded-lg bg-[#00B96B]/10 px-3 py-1.5 text-sm font-bold text-[#00B96B]">{formatCurrency(report.amount)}</span>
+                        </div>
+                        <div className="grid grid-cols-1 md:grid-cols-2 gap-3 text-xs">
+                          <div className="rounded-lg bg-[var(--bc-bg-secondary)] p-3 space-y-1"><p className="font-semibold">Client</p><p>{report.customerName}</p><p>{customer?.email || 'Email unavailable'}</p><p>{customer?.phone || 'Phone unavailable'}</p><p>{customer?.location || customer?.postcode || 'Location unavailable'}</p></div>
+                          <div className="rounded-lg bg-[var(--bc-bg-secondary)] p-3 space-y-1"><p className="font-semibold">Worker</p><p>{report.professionalName}</p><p>{worker?.categoryName || 'Professional'}</p><p>{worker?.serviceArea || worker?.postcode || 'Service area unavailable'}</p></div>
+                        </div>
+                        <p className="text-xs text-[var(--bc-text-secondary)]">Scheduled: {report.scheduledTime || 'Not specified'} · {report.rating ? `Rating: ${report.rating}/5` : 'Awaiting review'}</p>
+                      </article>
+                    );
+                  })}
+                  {closedBookings
+                    .map((booking) => {
+                      const customer = users.find((user) => user.uid === booking.customerId);
+                      const worker = professionals.find((pro) => pro.userId === booking.professionalId);
+                      return (
+                        <article key={booking.id} className="rounded-xl border border-[var(--bc-border)] p-4 space-y-3">
+                          <div className="flex flex-wrap items-start justify-between gap-3">
+                            <div>
+                              <h3 className="font-semibold text-[var(--bc-text-primary)]">{booking.title}</h3>
+                              <p className="text-xs text-[var(--bc-text-secondary)]">{booking.categoryName} · Completed deal</p>
+                            </div>
+                            <span className="rounded-lg bg-[#00B96B]/10 px-3 py-1.5 text-sm font-bold text-[#00B96B]">
+                              {formatCurrency(booking.agreedPrice)}
+                            </span>
+                          </div>
+                          <div className="grid grid-cols-1 md:grid-cols-2 gap-3 text-xs">
+                            <div className="rounded-lg bg-[var(--bc-bg-secondary)] p-3 space-y-1">
+                              <p className="font-semibold text-[var(--bc-text-primary)]">Client</p>
+                              <p>{booking.customerName}</p>
+                              <p>{customer?.email || 'Email unavailable'}</p>
+                              <p>{customer?.phone || 'Phone unavailable'}</p>
+                              <p>{customer?.location || customer?.postcode || 'Location unavailable'}</p>
+                            </div>
+                            <div className="rounded-lg bg-[var(--bc-bg-secondary)] p-3 space-y-1">
+                              <p className="font-semibold text-[var(--bc-text-primary)]">Worker</p>
+                              <p>{booking.professionalName}</p>
+                              <p>{worker?.categoryName || 'Professional'}</p>
+                              <p>{worker?.serviceArea || worker?.postcode || 'Service area unavailable'}</p>
+                              <p>{worker?.status === 'approved' ? 'Approved professional' : 'Professional profile'}</p>
+                            </div>
+                          </div>
+                          <p className="text-xs text-[var(--bc-text-secondary)]">
+                            Appointment: {booking.appointmentDate} · Payment: {booking.paymentStatus}
+                          </p>
+                        </article>
+                      );
+                    })}
                 </div>
               )}
             </section>

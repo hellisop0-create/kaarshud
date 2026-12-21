@@ -27,6 +27,7 @@ import { createNotification } from '../../services/notifications/notificationSer
 import { Booking, JobRequest, Quote } from '../../types/marketplace';
 import { StatusText, LevelText } from '../../components/common/StatusText';
 import { CardSkeleton, EmptyState } from '../../components/common/Feedback';
+import { CustomSelect } from '../../components/common/CustomSelect';
 import { ConfirmBookingModal } from '../../components/modals/ConfirmBookingModal';
 import { RateExperienceModal } from '../../components/modals/RateExperienceModal';
 import { formatCurrency, formatRelativeTime } from '../../utils/formatters';
@@ -45,6 +46,7 @@ export function CustomerDashboardPage() {
   const navigate = useNavigate();
 
   const [search, setSearch] = useState('');
+  const [jobCategoryFilter, setJobCategoryFilter] = useState('all');
   const [jobs, setJobs] = useState<JobRequest[]>([]);
   const [quotes, setQuotes] = useState<Quote[]>([]);
   const [bookings, setBookings] = useState<Booking[]>([]);
@@ -191,7 +193,9 @@ export function CustomerDashboardPage() {
     await loadData();
   };
 
-  const popularCategories = categories.filter((c) => c.active && c.popular);
+  const filteredJobs = jobCategoryFilter === 'all'
+    ? jobs
+    : jobs.filter((job) => job.categoryId === jobCategoryFilter);
 
   return (
     <div className="max-w-[1120px] mx-auto px-3.5 sm:px-6 pt-4 pb-8 space-y-6">
@@ -251,28 +255,6 @@ export function CustomerDashboardPage() {
         </div>
       )}
 
-      {/* Popular Services */}
-      <section className="space-y-3">
-        <div className="flex items-center justify-between">
-          <h2 className="text-lg font-semibold text-[var(--bc-text-primary)]">{t('Popular Services')}</h2>
-          <Link to="/explore" className="text-xs font-medium text-[#4DA3FF] hover:text-[#8CC8FF]">
-            All categories
-          </Link>
-        </div>
-        <div className="flex flex-wrap gap-2">
-          {popularCategories.map((cat) => (
-            <button
-              key={cat.id}
-              type="button"
-              onClick={() => navigate(`/explore?category=${cat.id}`)}
-              className="bc-btn-secondary px-4 py-2 min-h-[40px] rounded-xl text-xs font-medium cursor-pointer"
-            >
-              {cat.name}
-            </button>
-          ))}
-        </div>
-      </section>
-
       {loading ? (
         <div className="grid grid-cols-1 lg:grid-cols-2 gap-6">
           <CardSkeleton rows={4} />
@@ -280,28 +262,35 @@ export function CustomerDashboardPage() {
         </div>
       ) : (
         <div className="grid grid-cols-1 lg:grid-cols-12 gap-6">
-          {/* Job Requests & Quotes */}
+          {/* Job Requests */}
           <section className="lg:col-span-7 space-y-4">
             <div className="flex items-center justify-between">
               <h2 className="text-lg font-semibold text-[var(--bc-text-primary)]">
-                Your Job Requests & Quotes
+                Your Job Requests
               </h2>
-              <span className="text-xs text-[var(--bc-text-secondary)] tabular-nums">
-                {jobs.length} job{jobs.length === 1 ? '' : 's'}
-              </span>
+              <div className="flex items-center gap-2">
+                <CustomSelect
+                  value={jobCategoryFilter}
+                  onChange={setJobCategoryFilter}
+                  options={[{ value: 'all', label: 'All categories' }, ...categories.filter((category) => category.active).map((category) => ({ value: category.id, label: category.name }))]}
+                  ariaLabel="Filter posted jobs by category"
+                  className="min-w-[170px]"
+                />
+                <span className="text-xs text-[var(--bc-text-secondary)] tabular-nums">{filteredJobs.length} job{filteredJobs.length === 1 ? '' : 's'}</span>
+              </div>
             </div>
 
-            {jobs.length === 0 ? (
+            {filteredJobs.length === 0 ? (
               <EmptyState
                 icon={Briefcase}
                 title={t('No job requests yet')}
-                description="Post your first service request to receive transparent quotes from verified professionals within 3–5 km."
+                description="Post your first service request to find verified professionals within 3–5 km."
                 actionLabel="Post a Job"
                 onAction={() => navigate('/customer/post-job')}
               />
             ) : (
               <div className="space-y-4">
-                {jobs.map((job) => {
+                {filteredJobs.map((job) => {
                   const jobQuotes = quotes.filter((q) => q.jobId === job.id);
                   return (
                     <div key={job.id} className="bc-surface rounded-2xl p-5 space-y-4">
@@ -340,7 +329,7 @@ export function CustomerDashboardPage() {
                         {job.description}
                       </p>
 
-                      {jobQuotes.length > 0 && (
+                      {false && jobQuotes.length > 0 && (
                         <div className="pt-3 border-t border-[var(--bc-border)] space-y-3">
                           <p className="text-xs font-semibold text-[#8CC8FF]">
                             Incoming Quotes ({jobQuotes.length})
@@ -443,7 +432,7 @@ export function CustomerDashboardPage() {
                     No active bookings yet
                   </p>
                   <p className="text-xs text-[var(--bc-text-secondary)]">
-                    Accept a quote on any job request to schedule your booking.
+                    Your active bookings will appear here.
                   </p>
                 </div>
               ) : (

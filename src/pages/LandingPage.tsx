@@ -19,7 +19,7 @@ import heroImage from '../assets/images/hero_blue_collor_1797311884061.jpg';
 
 export function LandingPage() {
   const { t } = useLocale();
-  const { firebaseUser, userProfile, professionalProfile } = useAuth();
+  const { firebaseUser, userProfile, professionalProfile, loadingProfile } = useAuth();
   const { categories, openChatWithParticipant, openLoginRequiredModal } = useMarketplace();
   const navigate = useNavigate();
 
@@ -41,6 +41,7 @@ export function LandingPage() {
 
   const isApprovedPro = professionalProfile?.status === 'approved';
   const isWorker = userProfile?.role === 'professional' || Boolean(professionalProfile);
+  const canShowClientActions = !firebaseUser || (!loadingProfile && !isWorker);
 
   const loadJobs = useCallback(async () => {
     setLoading(true);
@@ -174,7 +175,7 @@ export function LandingPage() {
               {t('Find trusted professionals, compare quotes, and get your next project moving.')}
             </p>
           </div>
-          {!isWorker && <div className="flex flex-wrap gap-2.5 pt-1">
+          {canShowClientActions && <div className="flex flex-wrap gap-2.5 pt-1">
             <Link
               to="/explore"
               className="bc-btn-primary inline-flex min-h-11 items-center justify-center gap-2 rounded-xl px-4 py-2.5 text-sm font-semibold"
@@ -238,7 +239,7 @@ export function LandingPage() {
         )}
       </div>
 
-      {!isWorker && featuredCategories.length > 0 && (
+      {canShowClientActions && featuredCategories.length > 0 && (
         <section aria-labelledby="featured-services-heading" className="space-y-3">
           <div className="flex items-end justify-between gap-3">
             <div>
@@ -318,16 +319,37 @@ export function LandingPage() {
                 ? `No open jobs matched "${searchTerm.trim()}". Try another trade or explore local pros.`
                 : t('Client service requests will appear here as soon as they are posted.')
             }
-            actionLabel={normalizedQuery ? t('Clear Search') : t('Post a Job')}
+            actionLabel={
+              normalizedQuery
+                ? t('Clear Search')
+                : !canShowClientActions
+                ? undefined
+                : t('Post a Job')
+            }
             onAction={
               normalizedQuery
                 ? () => setSearchTerm('')
+                : !canShowClientActions
+                ? undefined
                 : handlePostJob
             }
           />
         ) : (
           filteredJobs.map(({ job, distanceKm }) => {
             const isOwnJob = firebaseUser?.uid === job.customerId;
+            const normalizeCategory = (value?: string) =>
+              (value || '').trim().toLowerCase().replace(/[^a-z0-9]/g, '');
+            const workerCategory = normalizeCategory(professionalProfile?.categoryId);
+            const workerCategoryName = normalizeCategory(professionalProfile?.categoryName);
+            const jobCategory = normalizeCategory(job.categoryId);
+            const jobCategoryName = normalizeCategory(job.categoryName);
+            const isCompatible = Boolean(
+              professionalProfile &&
+              (jobCategory === workerCategory ||
+                jobCategoryName === workerCategoryName ||
+                jobCategory === workerCategoryName ||
+                jobCategoryName === workerCategory)
+            );
             return (
               <JobFeedCard
                 key={job.id}
@@ -346,13 +368,13 @@ export function LandingPage() {
                   })
                 }
                 isOwnJob={isOwnJob}
-                canQuote={Boolean(isApprovedPro && !isOwnJob)}
-                alreadyQuoted={myQuotes.some((q) => q.jobId === job.id)}
                 actionHint={
                   !firebaseUser
-                    ? 'Log in as an approved professional to chat or submit a quote.'
+                    ? 'Log in as an approved professional to chat.'
+                    : professionalProfile && !isOwnJob && !isCompatible
+                    ? "You're not compatible for this job."
                     : !isApprovedPro && !isOwnJob
-                    ? 'Verified professionals can chat and send quotes on open jobs.'
+                    ? 'Verified professionals can chat on open jobs.'
                     : undefined
                 }
                 onChatNow={
@@ -366,7 +388,7 @@ export function LandingPage() {
                           jobId: job.id,
                           fallbackPath: '/',
                         })
-                    : isApprovedPro && professionalProfile && !isOwnJob
+                    : isApprovedPro && professionalProfile && !isOwnJob && isCompatible
                     ? () => {
                         void openChatWithParticipant({
                           customerId: job.customerId,
@@ -383,9 +405,6 @@ export function LandingPage() {
                         });
                       }
                     : undefined
-                }
-                onSubmitQuote={
-                  isApprovedPro && !isOwnJob ? () => setQuoteModalJob(job) : undefined
                 }
               />
             );

@@ -167,6 +167,20 @@ export function ProfessionalDashboardPage({
     void loadWorkspace();
   }, [loadWorkspace]);
 
+  useEffect(() => {
+    const refreshOnReturn = () => {
+      if (document.visibilityState === 'visible') void loadWorkspace();
+    };
+    window.addEventListener('focus', refreshOnReturn);
+    document.addEventListener('visibilitychange', refreshOnReturn);
+    const timer = window.setInterval(refreshOnReturn, 30000);
+    return () => {
+      window.removeEventListener('focus', refreshOnReturn);
+      document.removeEventListener('visibilitychange', refreshOnReturn);
+      window.clearInterval(timer);
+    };
+  }, [loadWorkspace]);
+
   const handleSelectServiceLocation = (location: FrenchLocation) => {
     setServiceArea(location.name);
     setServiceAreaCoords({ lat: location.lat, lng: location.lng });
@@ -746,7 +760,7 @@ export function ProfessionalDashboardPage({
           <HorizontalScroller className="mt-3 flex items-center gap-1.5 p-1.5 rounded-xl bg-[var(--bc-bg-secondary)] border border-[var(--bc-border)] max-w-full w-fit">
             {(
               [
-                ['overview', 'Overview & Quotes'],
+                ['overview', 'Overview'],
                 ['jobs', `Nearby Jobs (${matchedJobs.length})`],
                 ['bookings', `Bookings (${myBookings.length})`],
                 ['profile', 'Edit Profile'],
@@ -787,7 +801,6 @@ export function ProfessionalDashboardPage({
                     onToggleExpand={() =>
                       setExpandedJobId((prev) => (prev === job.id ? null : job.id))
                     }
-                    alreadyQuoted={myQuotes.some((q) => q.jobId === job.id)}
                     onChatNow={() =>
                       void openChatWithParticipant({
                         customerId: job.customerId,
@@ -798,7 +811,6 @@ export function ProfessionalDashboardPage({
                         jobId: job.id,
                       })
                     }
-                    onSubmitQuote={() => setQuoteModalJob(job)}
                   />
                 ))
               )}

@@ -23,6 +23,14 @@ export interface MatchedJobResult {
   distanceKm: number;
 }
 
+function toMillis(value: unknown): number {
+  if (value && typeof value === 'object' && 'toMillis' in value && typeof value.toMillis === 'function') {
+    return value.toMillis();
+  }
+  if (typeof value === 'string' || typeof value === 'number') return new Date(value).getTime();
+  return 0;
+}
+
 export async function createJobRequest(params: {
   customerId: string;
   customerName: string;
@@ -140,7 +148,6 @@ export async function listCustomerJobs(customerId: string): Promise<JobRequest[]
     const q = query(
       collection(db, path),
       where('customerId', '==', customerId),
-      orderBy('createdAt', 'desc'),
       limit(30)
     );
     const snap = await getDocs(q);
@@ -149,7 +156,8 @@ export async function listCustomerJobs(customerId: string): Promise<JobRequest[]
         id: d.id,
         ...(d.data() as Omit<JobRequest, 'id'>),
       }))
-      .filter((job) => job.status !== 'cancelled');
+      .filter((job) => job.status !== 'cancelled')
+      .sort((a, b) => toMillis(b.createdAt) - toMillis(a.createdAt));
   } catch (error) {
     handleFirestoreError(error, OperationType.LIST, path);
   }
@@ -164,7 +172,6 @@ export async function listNearbyMatchingJobs(
     const q = query(
       collection(db, path),
       where('status', 'in', ['open', 'quoted']),
-      orderBy('createdAt', 'desc'),
       limit(40)
     );
     const snap = await getDocs(q);
@@ -211,14 +218,15 @@ export async function listPublicOpenJobs(limitCount = 30): Promise<JobRequest[]>
     const q = query(
       collection(db, path),
       where('status', 'in', ['open', 'quoted']),
-      orderBy('createdAt', 'desc'),
       limit(limitCount)
     );
     const snap = await getDocs(q);
-    return snap.docs.map((d) => ({
-      id: d.id,
-      ...(d.data() as Omit<JobRequest, 'id'>),
-    }));
+    return snap.docs
+      .map((d) => ({
+        id: d.id,
+        ...(d.data() as Omit<JobRequest, 'id'>),
+      }))
+      .sort((a, b) => toMillis(b.createdAt) - toMillis(a.createdAt));
   } catch (error) {
     handleFirestoreError(error, OperationType.LIST, path);
   }

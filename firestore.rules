@@ -270,12 +270,14 @@ service cloud.firestore {
       ]) &&
       data.keys().hasOnly([
         'conversationId', 'senderId', 'senderName', 'text', 'imageUrl',
+        'jobId',
         'readBy', 'createdAt', 'type', 'offerAmount', 'offerCurrency',
         'offerStatus', 'offerCustomerName', 'offerProfessionalName', 'respondedAt',
         'hireDetails', 'hireDateTime', 'paymentStatus'
       ]) &&
       isValidId(data.conversationId) &&
       isValidId(data.senderId) &&
+      (!('jobId' in data) || isValidId(data.jobId)) &&
       isBoundedString(data.senderName, 1, 100) &&
       (!('text' in data) || isBoundedString(data.text, 0, 2000)) &&
       (!('imageUrl' in data) || isBoundedString(data.imageUrl, 0, 1000)) &&
@@ -769,7 +771,8 @@ service cloud.firestore {
         (request.auth.uid in resource.data.participantIds || isAdmin());
 
       allow create: if isVerified() &&
-        isValidId(conversationId) &&
+        conversationId is string && conversationId.size() >= 1 && conversationId.size() <= 1500 &&
+        conversationId.matches('^[a-zA-Z0-9_\\-]+$') &&
         isValidConversation(incoming()) &&
         request.auth.uid in incoming().participantIds &&
         (

@@ -21,6 +21,8 @@ import { FrenchLocation } from '../utils/frenchLocations';
 import { formatRelativeTime } from '../utils/formatters';
 import { requestBrowserLocation } from '../utils/geolocation';
 import { isValidFrenchPhoneNumber, isValidFrenchPostalCode } from '../utils/validation';
+import { listCustomerJobs } from '../services/jobs/jobService';
+import { JobRequest } from '../types/marketplace';
 import { useLocale } from '../context/LocaleContext';
 
 export function ProfilePage() {
@@ -41,6 +43,12 @@ export function ProfilePage() {
   const [notice, setNotice] = useState('');
   const [error, setError] = useState('');
   const [detectingLoc, setDetectingLoc] = useState(false);
+  const [postedJobs, setPostedJobs] = useState<JobRequest[]>([]);
+
+  React.useEffect(() => {
+    if (effectiveRole !== 'customer' || !firebaseUser?.uid) return;
+    void listCustomerJobs(firebaseUser.uid).then(setPostedJobs).catch(() => setPostedJobs([]));
+  }, [effectiveRole, firebaseUser?.uid]);
 
   const countryOptions = useMemo(
     () => SUPPORTED_COUNTRIES.map((c) => ({ label: c, value: c })),
@@ -149,6 +157,45 @@ export function ProfilePage() {
         </div>
         <ArrowRight className="w-4 h-4 text-[#2684FF]" />
       </Link>
+
+      <Link
+        to="/customer"
+        className="bc-surface rounded-2xl p-4 flex items-center justify-between gap-3 hover:border-[#4D4F55] transition-colors"
+      >
+        <div className="flex items-center gap-3">
+          <div className="w-10 h-10 rounded-xl bg-[var(--bc-bg-elevated)] text-[#2684FF] flex items-center justify-center">
+            <LayoutDashboard className="w-5 h-5" />
+          </div>
+          <div>
+            <p className="text-sm font-semibold text-[var(--bc-text-primary)]">My Posted Jobs</p>
+            <p className="text-xs text-[var(--bc-text-secondary)]">View jobs you posted</p>
+          </div>
+        </div>
+        <ArrowRight className="w-4 h-4 text-[#2684FF]" />
+      </Link>
+
+      {effectiveRole !== 'professional' && effectiveRole !== 'admin' && (
+        <section className="bc-surface rounded-2xl p-4 sm:p-5 space-y-3">
+          <div className="flex items-center justify-between gap-3">
+            <h2 className="text-sm font-semibold text-[var(--bc-text-primary)]">My Posted Jobs</h2>
+            <Link to="/customer" className="bc-btn-secondary rounded-lg px-3 py-1.5 text-xs font-semibold text-[#2684FF]">
+              View My Posted Jobs
+            </Link>
+          </div>
+          {postedJobs.length === 0 ? (
+            <p className="text-xs text-[var(--bc-text-secondary)]">You have not posted any jobs yet.</p>
+          ) : (
+            <div className="divide-y divide-[var(--bc-border)]">
+              {postedJobs.map((job) => (
+                <div key={job.id} className="py-3 first:pt-0 last:pb-0 flex items-center justify-between gap-3">
+                  <div className="min-w-0"><p className="text-sm font-medium truncate">{job.title}</p><p className="text-xs text-[var(--bc-text-secondary)]">{job.categoryName} · {job.status}</p></div>
+                  <span className="text-xs text-[var(--bc-text-secondary)] shrink-0">{job.approximateLocation}</span>
+                </div>
+              ))}
+            </div>
+          )}
+        </section>
+      )}
 
       <Link
         to={

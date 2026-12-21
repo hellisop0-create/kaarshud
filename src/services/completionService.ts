@@ -1,12 +1,13 @@
-import { addDoc, collection, doc, getDocs, limit, orderBy, query, serverTimestamp, updateDoc, where } from 'firebase/firestore';
+import { addDoc, collection, doc, getDoc, getDocs, limit, orderBy, query, serverTimestamp, updateDoc, where } from 'firebase/firestore';
 import { db } from './firebase/config';
 import { sanitizeText } from '../utils/validation';
 import { createNotification } from './notifications/notificationService';
+import { updateJobStatus } from './jobs/jobService';
 
 export async function reportWorkCompleted(params: {
   conversationId: string; requestId: string; customerId: string; customerName: string;
   professionalId: string; professionalName: string; workDetails: string;
-  amount: number; scheduledTime: string; rating: number;
+  amount: number; scheduledTime: string; rating: number; jobId?: string;
 }): Promise<string> {
   const report = await addDoc(collection(db, 'workCompletionReports'), {
     ...params,
@@ -17,6 +18,9 @@ export async function reportWorkCompleted(params: {
     ...(params.rating > 0 ? { rating: params.rating } : {}),
     status: 'reported_completed', createdAt: serverTimestamp(),
   });
+  const conversationSnap = await getDoc(doc(db, 'conversations', params.conversationId));
+  const jobId = params.jobId || conversationSnap.data()?.jobId as string | undefined;
+  if (jobId) await updateJobStatus(jobId, 'completed');
   await createNotification({
     userId: params.customerId,
     type: 'review_worker_reminder',

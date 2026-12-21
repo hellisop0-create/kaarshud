@@ -219,8 +219,8 @@ export function PostJobPage() {
           {t('Post a Home Service Job')}
         </h1>
         <p className="text-sm text-[var(--bc-text-secondary)]">
-          {t('Receive quotes in')} € {t('from approved professionals within')} {settings.defaultMatchingRadiusKm}–
-          {settings.maxMatchingRadiusKm} {t('km. Your street address stays hidden until you accept a quote.')}
+          {t('Find approved professionals within')} {settings.defaultMatchingRadiusKm}–
+          {settings.maxMatchingRadiusKm} {t('km for your service request.')}
         </p>
       </div>
 
@@ -439,7 +439,7 @@ export function PostJobPage() {
         <div className="flex flex-col sm:flex-row sm:items-center justify-between gap-4 pt-3 border-t border-[var(--bc-border)]">
           <span className="inline-flex items-center gap-1.5 text-xs text-[var(--bc-text-secondary)]">
             <CheckCircle2 className="w-4 h-4 text-[#00B96B]" />
-            {t('Only approved pros can submit quotes')}
+            {t('Only approved professionals can respond to service requests')}
           </span>
           <button
             type="submit"
