@@ -6,7 +6,6 @@ import {
   PlusCircle,
   MessageSquare,
   User,
-  Briefcase,
   CalendarCheck,
   Shield,
 } from 'lucide-react';
@@ -46,7 +45,6 @@ export function MobileBottomNav() {
 
   const proItems: BottomNavItem[] = [
     { label: 'Home', to: '/', icon: Home },
-    { label: 'Jobs', to: '/professional/jobs', icon: Briefcase },
     { label: 'Chats', to: '/chats', icon: MessageSquare, badge: unreadMessagesCount },
     { label: 'Bookings', to: '/professional/bookings', icon: CalendarCheck },
     { label: 'Profile', to: '/profile', icon: User },
@@ -73,7 +71,10 @@ export function MobileBottomNav() {
       aria-label={t('Main navigation')}
       className="fixed bottom-0 inset-x-0 z-40 bg-[var(--bc-bg-secondary)] border-t border-[var(--bc-border)] safe-bottom"
     >
-      <div className="max-w-[780px] mx-auto grid grid-cols-5 h-15 px-1">
+      <div
+        className="max-w-[780px] mx-auto grid h-15 px-1"
+        style={{ gridTemplateColumns: `repeat(${items.length}, minmax(0, 1fr))` }}
+      >
         {items.map((item) => {
           const Icon = item.icon;
           const active =

@@ -64,6 +64,7 @@ type AdminTab =
   | 'deals'
   | 'workdone'
   | 'closeddeals'
+  | 'earnings'
   | 'settings'
   | 'logs';
 
@@ -182,7 +183,7 @@ export function AdminDashboardPage() {
   useEffect(() => {
     const paramTab = searchParams.get('tab') as AdminTab;
     if (
-      ['overview', 'professionals', 'promotions', 'customers', 'marketplace', 'deals', 'workdone', 'closeddeals', 'settings', 'logs'].includes(
+      ['overview', 'professionals', 'promotions', 'customers', 'marketplace', 'deals', 'workdone', 'closeddeals', 'earnings', 'settings', 'logs'].includes(
         paramTab
       )
     ) {
@@ -358,6 +359,7 @@ export function AdminDashboardPage() {
     { id: 'deals', label: 'Deal Offers', icon: Handshake },
     { id: 'workdone', label: 'Work Done', icon: Check },
     { id: 'closeddeals', label: 'Closed Deals', icon: Check },
+    { id: 'earnings', label: 'Worker Earnings', icon: Briefcase },
     { id: 'settings', label: 'Settings', icon: Settings },
     { id: 'logs', label: 'Audit Logs', icon: ClipboardList },
   ];
@@ -419,6 +421,15 @@ export function AdminDashboardPage() {
       return bTime - aTime;
     });
   const closedBookings = bookings.filter((booking) => booking.status === 'completed');
+  const workerEarnings = professionals.map((worker) => {
+    const bookingEarnings = closedBookings.filter((booking) => booking.professionalId === worker.userId);
+    const chatEarnings = workDoneReports.filter((report) => report.professionalId === worker.userId);
+    return {
+      worker,
+      amount: bookingEarnings.reduce((sum, booking) => sum + booking.agreedPrice, 0) + chatEarnings.reduce((sum, report) => sum + report.amount, 0),
+      deals: bookingEarnings.length + chatEarnings.length,
+    };
+  }).filter((entry) => entry.deals > 0).sort((a, b) => b.amount - a.amount);
 
   return (
     <div className="max-w-[1280px] mx-auto px-4 sm:px-6 py-8">
@@ -1044,6 +1055,28 @@ export function AdminDashboardPage() {
                         </article>
                       );
                     })}
+                </div>
+              )}
+            </section>
+          ) : tab === 'earnings' ? (
+            <section className="bc-surface min-w-0 overflow-hidden rounded-2xl p-4 sm:p-6 space-y-4">
+              <div>
+                <h2 className="text-xl font-bold text-[var(--bc-text-primary)]">Worker Earnings</h2>
+                <p className="text-xs text-[var(--bc-text-secondary)] mt-1">Total earned from completed bookings and completed chat deals.</p>
+              </div>
+              {workerEarnings.length === 0 ? (
+                <p className="py-5 text-sm text-[var(--bc-text-secondary)]">No worker earnings yet.</p>
+              ) : (
+                <div className="divide-y divide-[var(--bc-border)]">
+                  {workerEarnings.map(({ worker, amount, deals }) => (
+                    <div key={worker.userId} className="py-4 flex flex-wrap items-center justify-between gap-4">
+                      <div>
+                        <p className="font-semibold text-[var(--bc-text-primary)]">{worker.fullName}</p>
+                        <p className="text-xs text-[var(--bc-text-secondary)]">{worker.categoryName} · {worker.serviceArea} · {deals} completed deal{deals === 1 ? '' : 's'}</p>
+                      </div>
+                      <p className="text-lg font-bold font-mono-tabular text-[#00B96B]">{formatCurrency(amount)}</p>
+                    </div>
+                  ))}
                 </div>
               )}
             </section>

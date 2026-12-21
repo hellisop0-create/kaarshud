@@ -204,7 +204,8 @@ export async function listNearbyMatchingJobs(
           normalizeCategory(job.categoryName) === professionalCategoryName ||
           normalizeCategory(job.categoryId) === professionalCategoryName ||
           normalizeCategory(job.categoryName) === professionalCategoryId;
-        return categoryMatch && distanceKm <= allowedRadius;
+        // Use the same live jobs as Landing, filtered only by worker category.
+        return categoryMatch;
       })
       .sort((a, b) => a.distanceKm - b.distanceKm);
   } catch (error) {

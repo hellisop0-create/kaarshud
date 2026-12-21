@@ -64,6 +64,7 @@ export function ProfessionalDashboardPage({
   const [promotionRequests, setPromotionRequests] = useState<LevelUpgradeRequest[]>([]);
   const [loading, setLoading] = useState(true);
   const [pendingBookingAction, setPendingBookingAction] = useState<string | null>(null);
+  const [bookingFilter, setBookingFilter] = useState<'active' | 'completed' | 'all'>('active');
 
   const [quoteModalJob, setQuoteModalJob] = useState<JobRequest | null>(null);
   const [promoNotice, setPromoNotice] = useState('');
@@ -314,7 +315,7 @@ export function ProfessionalDashboardPage({
   };
 
   // Case 1: User hasn't submitted a professional application yet (e.g. Google Sign-In) or editing rejected application
-  if (!professionalProfile || (professionalProfile.status === 'rejected' && editingRejected)) {
+  if (!professionalProfile || (professionalProfile.status === 'rejected' && editingRejected) || section === 'profile') {
     return (
       <div className="max-w-[820px] mx-auto px-4 sm:px-6 py-8 space-y-6">
         <div className="space-y-1.5">
@@ -523,6 +524,7 @@ export function ProfessionalDashboardPage({
       ? thresholds.level4
       : Infinity;
   const effectiveSatisfiedClients = professionalProfile.satisfiedClients + completionReports.length;
+  const effectiveCompletedJobs = myBookings.filter((booking) => booking.status === 'completed').length + completionReports.length;
 
   const progressPct =
     professionalProfile.level >= 4 || !Number.isFinite(requiredClients)
@@ -656,13 +658,13 @@ export function ProfessionalDashboardPage({
             <div className="bc-surface rounded-2xl p-4 space-y-1">
               <p className="text-xs text-[var(--bc-text-secondary)]">{t('Completed Jobs')}</p>
               <p className="text-2xl font-bold text-[var(--bc-text-primary)]">
-                {professionalProfile.completedJobs + completionReports.length}
+                {effectiveCompletedJobs}
               </p>
             </div>
             <div className="bc-surface rounded-2xl p-4 space-y-1">
               <p className="text-xs text-[var(--bc-text-secondary)]">{t('Satisfied Clients')}</p>
               <p className="text-2xl font-bold text-[#4DA3FF]">
-                {professionalProfile.satisfiedClients}
+                {effectiveSatisfiedClients}
               </p>
             </div>
             <div className="bc-surface rounded-2xl p-4 space-y-1">
@@ -700,7 +702,7 @@ export function ProfessionalDashboardPage({
                   Current Tier: <strong>Level {professionalProfile.level}</strong>{' '}
                   {professionalProfile.level < 4 ? (
                     <span className="text-[var(--bc-text-secondary)]">
-                      · {professionalProfile.satisfiedClients} / {requiredClients} satisfied clients
+                      · {effectiveSatisfiedClients} / {requiredClients} satisfied clients
                       for Level {nextLevel} (Admin approval required)
                     </span>
                   ) : (
@@ -762,7 +764,7 @@ export function ProfessionalDashboardPage({
               [
                 ['overview', 'Overview'],
                 ['jobs', `Nearby Jobs (${matchedJobs.length})`],
-                ['bookings', `Bookings (${myBookings.length})`],
+                ['bookings', `Bookings (${myBookings.filter((booking) => ['pending', 'confirmed', 'in_progress'].includes(booking.status)).length})`],
                 ['profile', 'Edit Profile'],
               ] as const
             ).map(([key, label]) => (
@@ -815,8 +817,29 @@ export function ProfessionalDashboardPage({
                 ))
               )}
             </section>
-          ) : (
+          ) : section === 'bookings' ? (
             <section className="space-y-4">
+              <div className="bc-surface rounded-2xl p-4 sm:p-5 space-y-3">
+                <div className="flex items-center justify-between gap-3">
+                  <div><h2 className="text-lg font-semibold text-[var(--bc-text-primary)]">Nearby Jobs</h2><p className="text-xs text-[var(--bc-text-secondary)]">Matching client jobs near your service area.</p></div>
+                  <span className="text-xs text-[var(--bc-text-secondary)]">{matchedJobs.length}</span>
+                </div>
+                {matchedJobs.length === 0 ? <p className="text-sm text-[var(--bc-text-secondary)]">No nearby matching jobs right now.</p> : matchedJobs.slice(0, 5).map(({ job, distanceKm }) => (
+                  <div key={job.id} className="flex items-center justify-between gap-3 border-t border-[var(--bc-border)] pt-3">
+                    <div className="min-w-0"><p className="text-sm font-semibold truncate">{job.title}</p><p className="text-xs text-[var(--bc-text-secondary)]">{job.categoryName} · {distanceKm.toFixed(1)} km</p></div>
+                    <button type="button" onClick={() => void openChatWithParticipant({ customerId: job.customerId, customerName: job.customerName, professionalId: professionalProfile.userId, professionalName: professionalProfile.fullName, professionalPhoto: professionalProfile.photoUrl || '', jobId: job.id })} className="bc-btn-secondary rounded-xl px-3 py-2 text-xs font-semibold">Chat</button>
+                  </div>
+                ))}
+              </div>
+              <div className="bc-surface rounded-2xl p-4 sm:p-5 space-y-3">
+                <div className="flex items-center justify-between gap-3">
+                  <div><h2 className="text-lg font-semibold text-[var(--bc-text-primary)]">My Bookings</h2><p className="text-xs text-[var(--bc-text-secondary)]">Manage your active and completed work.</p></div>
+                  <button type="button" onClick={() => void loadWorkspace()} className="bc-btn-secondary rounded-xl px-3 py-2 text-xs font-semibold">Refresh</button>
+                </div>
+                <div className="flex flex-wrap gap-2">
+                  {(['active', 'completed', 'all'] as const).map((filter) => <button key={filter} type="button" onClick={() => setBookingFilter(filter)} className={`rounded-lg px-3 py-2 text-xs font-semibold ${bookingFilter === filter ? 'bc-btn-primary' : 'bg-[var(--bc-bg-elevated)] text-[var(--bc-text-secondary)]'}`}>{filter[0].toUpperCase() + filter.slice(1)}</button>)}
+                </div>
+              </div>
               {myBookings.length === 0 && acceptedHireRequests.length === 0 ? (
                 <EmptyState
                   icon={CalendarCheck}
@@ -833,7 +856,7 @@ export function ProfessionalDashboardPage({
                     {completionReports.find((report) => report.requestId === message.id)?.rating && <p className="text-xs font-semibold text-[#F5B942]">Client rating: {completionReports.find((report) => report.requestId === message.id)?.rating}/5</p>}
                   </div>
                 ))}
-                {myBookings.map((booking) => (
+                {myBookings.filter((booking) => bookingFilter === 'all' || (bookingFilter === 'completed' ? booking.status === 'completed' : booking.status !== 'completed')).map((booking) => (
                   <div key={booking.id} className="bc-surface rounded-2xl p-4 sm:p-5 space-y-3">
                     <div className="flex items-start justify-between gap-3">
                       <div>
@@ -863,6 +886,27 @@ export function ProfessionalDashboardPage({
                 ))}
                 </>
               )}
+            </section>
+          ) : section === 'profile' ? (
+            <section className="bc-surface rounded-2xl p-5 space-y-2">
+              <h2 className="text-lg font-semibold text-[var(--bc-text-primary)]">Edit Profile</h2>
+              <p className="text-sm text-[var(--bc-text-secondary)]">Use the professional application form above to update your worker profile.</p>
+              <button type="button" onClick={() => window.scrollTo({ top: 0, behavior: 'smooth' })} className="bc-btn-primary rounded-xl px-4 py-2 text-xs font-semibold">Edit Profile Form</button>
+            </section>
+          ) : (
+            <section className="space-y-4">
+              <div className="bc-surface rounded-2xl p-4 sm:p-5 space-y-3">
+                <div className="flex items-center justify-between gap-3">
+                  <div><h2 className="text-lg font-semibold text-[var(--bc-text-primary)]">Nearby Jobs</h2><p className="text-xs text-[var(--bc-text-secondary)]">Fresh jobs matching your category and service area.</p></div>
+                  <button type="button" onClick={() => void loadWorkspace()} className="bc-btn-secondary rounded-xl px-3 py-2 text-xs font-semibold">Refresh</button>
+                </div>
+                {matchedJobs.length === 0 ? <p className="py-4 text-sm text-[var(--bc-text-secondary)]">No nearby matching jobs right now.</p> : matchedJobs.slice(0, 6).map(({ job, distanceKm }) => (
+                  <div key={job.id} className="flex items-center justify-between gap-3 border-t border-[var(--bc-border)] pt-3">
+                    <div className="min-w-0"><p className="text-sm font-semibold truncate">{job.title}</p><p className="text-xs text-[var(--bc-text-secondary)]">{job.categoryName} · {distanceKm.toFixed(1)} km</p></div>
+                    <button type="button" onClick={() => void openChatWithParticipant({ customerId: job.customerId, customerName: job.customerName, professionalId: professionalProfile.userId, professionalName: professionalProfile.fullName, professionalPhoto: professionalProfile.photoUrl || '', jobId: job.id })} className="bc-btn-primary rounded-xl px-3 py-2 text-xs font-semibold">Chat</button>
+                  </div>
+                ))}
+              </div>
             </section>
           )}
         </>
