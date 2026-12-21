@@ -20,6 +20,8 @@ import {
 import { listNearbyMatchingJobs, MatchedJobResult } from '../../services/jobs/jobService';
 import { listProfessionalQuotes, submitQuote, updateQuoteStatus } from '../../services/quotes/quoteService';
 import { listBookingsForUser, updateBookingStatus } from '../../services/bookings/bookingService';
+import { listAcceptedHireRequestsForUser } from '../../services/chat/chatService';
+import { listCompletionReportsForProfessional } from '../../services/completionService';
 import { listProfessionalReviews } from '../../services/reviews/reviewService';
 import { createNotification } from '../../services/notifications/notificationService';
 import { uploadFileToStorage } from '../../services/firebase/storage';
@@ -56,9 +58,12 @@ export function ProfessionalDashboardPage({
   const [expandedJobId, setExpandedJobId] = useState<string | null>(null);
   const [myQuotes, setMyQuotes] = useState<Quote[]>([]);
   const [myBookings, setMyBookings] = useState<Booking[]>([]);
+  const [acceptedHireRequests, setAcceptedHireRequests] = useState<Array<Awaited<ReturnType<typeof listAcceptedHireRequestsForUser>>[number]>>([]);
+  const [completionReports, setCompletionReports] = useState<Awaited<ReturnType<typeof listCompletionReportsForProfessional>>>([]);
   const [myReviews, setMyReviews] = useState<Review[]>([]);
   const [promotionRequests, setPromotionRequests] = useState<LevelUpgradeRequest[]>([]);
   const [loading, setLoading] = useState(true);
+  const [pendingBookingAction, setPendingBookingAction] = useState<string | null>(null);
 
   const [quoteModalJob, setQuoteModalJob] = useState<JobRequest | null>(null);
   const [promoNotice, setPromoNotice] = useState('');
@@ -129,14 +134,18 @@ export function ProfessionalDashboardPage({
     }
     setLoading(true);
     try {
-      const [quotesList, bookingsList, reviewsList, promoList] = await Promise.all([
+      const [quotesList, bookingsList, hireRequestsList, completionReportsList, reviewsList, promoList] = await Promise.all([
         listProfessionalQuotes(firebaseUser.uid).catch(() => []),
         listBookingsForUser(firebaseUser.uid, 'professionalId').catch(() => []),
+        listAcceptedHireRequestsForUser(firebaseUser.uid).catch(() => []),
+        listCompletionReportsForProfessional(firebaseUser.uid).catch(() => []),
         listProfessionalReviews(firebaseUser.uid).catch(() => []),
         getMyLevelUpgradeRequests(firebaseUser.uid).catch(() => []),
       ]);
       setMyQuotes(quotesList);
       setMyBookings(bookingsList);
+      setAcceptedHireRequests(hireRequestsList);
+      setCompletionReports(completionReportsList);
       setMyReviews(reviewsList);
       setPromotionRequests(promoList);
 
@@ -163,6 +172,24 @@ export function ProfessionalDashboardPage({
     setServiceAreaCoords({ lat: location.lat, lng: location.lng });
     const preset = FRENCH_CITY_PRESETS.find((item) => item.name === location.name);
     setPostcode(preset?.postcodePrefix || '');
+  };
+
+  const handleMarkBookingCompleted = async (booking: Booking) => {
+    const actionId = `complete-${booking.id}`;
+    setPendingBookingAction(actionId);
+    try {
+      await updateBookingStatus(booking.id, 'completed', booking.jobId);
+      await createNotification({
+        userId: booking.customerId,
+        type: 'booking_completed',
+        title: 'Booking completed',
+        body: `"${booking.title}" was marked completed by ${booking.professionalName}.`,
+        link: '/customer',
+      });
+      await loadWorkspace();
+    } finally {
+      setPendingBookingAction(null);
+    }
   };
 
   const handleSubmitApplication = async (e: React.FormEvent) => {
@@ -481,11 +508,12 @@ export function ProfessionalDashboardPage({
       : nextLevel === 4
       ? thresholds.level4
       : Infinity;
+  const effectiveSatisfiedClients = professionalProfile.satisfiedClients + completionReports.length;
 
   const progressPct =
     professionalProfile.level >= 4 || !Number.isFinite(requiredClients)
       ? 100
-      : Math.min(100, Math.round((professionalProfile.satisfiedClients / requiredClients) * 100));
+      : Math.min(100, Math.round((effectiveSatisfiedClients / requiredClients) * 100));
 
   const pendingPromo = promotionRequests.find((r) => r.status === 'pending');
   const latestRejectedPromo = promotionRequests.find(
@@ -494,12 +522,12 @@ export function ProfessionalDashboardPage({
   const isEligibleForPromotion =
     professionalProfile.status === 'approved' &&
     professionalProfile.level < 4 &&
-    professionalProfile.satisfiedClients >= requiredClients &&
+    effectiveSatisfiedClients >= requiredClients &&
     !pendingPromo;
 
   const completedEarnings = myBookings
     .filter((b) => b.status === 'completed')
-    .reduce((sum, b) => sum + b.agreedPrice, 0);
+    .reduce((sum, b) => sum + b.agreedPrice, 0) + completionReports.reduce((sum, report) => sum + report.amount, 0);
 
   return (
     <div className="max-w-[1120px] mx-auto px-3.5 sm:px-6 pt-4 pb-8 space-y-6">
@@ -527,7 +555,7 @@ export function ProfessionalDashboardPage({
             <div className="flex items-center gap-3 text-xs pt-0.5 tabular-nums">
               <LevelText level={professionalProfile.level} />
               <span className="text-[var(--bc-text-secondary)]">
-                Profile {professionalProfile.profileCompletion}%
+                {effectiveSatisfiedClients}/{requiredClients === Infinity ? '—' : requiredClients} satisfied clients
               </span>
             </div>
           </div>
@@ -614,7 +642,7 @@ export function ProfessionalDashboardPage({
             <div className="bc-surface rounded-2xl p-4 space-y-1">
               <p className="text-xs text-[var(--bc-text-secondary)]">{t('Completed Jobs')}</p>
               <p className="text-2xl font-bold text-[var(--bc-text-primary)]">
-                {professionalProfile.completedJobs}
+                {professionalProfile.completedJobs + completionReports.length}
               </p>
             </div>
             <div className="bc-surface rounded-2xl p-4 space-y-1">
@@ -777,7 +805,52 @@ export function ProfessionalDashboardPage({
             </section>
           ) : (
             <section className="space-y-4">
-              {/* Bookings / Overview / Profile baaki code bhejein */}
+              {myBookings.length === 0 && acceptedHireRequests.length === 0 ? (
+                <EmptyState
+                  icon={CalendarCheck}
+                  title={t('No bookings yet')}
+                  description={t('Accepted customer quotes will appear here.')}
+                />
+              ) : (
+                <>
+                {acceptedHireRequests.map(({ message, conversation }) => (
+                  <div key={message.id} className="bc-surface rounded-2xl border border-[#4DA3FF]/30 p-4 sm:p-5 space-y-2">
+                    <div className="flex items-start justify-between gap-3"><div><h3 className="text-sm font-semibold text-[var(--bc-text-primary)]">{message.hireDetails || 'Chat hire request'}</h3><p className="text-xs text-[var(--bc-text-secondary)] mt-0.5">{conversation.customerName} · {message.hireDateTime}</p></div><span className="text-sm font-bold font-mono-tabular">{formatCurrency(message.offerAmount || 0)}</span></div>
+                    <StatusText status="confirmed" />
+                    <p className="text-xs text-[#00B96B]">Hire accepted — work is active.</p>
+                    {completionReports.find((report) => report.requestId === message.id)?.rating && <p className="text-xs font-semibold text-[#F5B942]">Client rating: {completionReports.find((report) => report.requestId === message.id)?.rating}/5</p>}
+                  </div>
+                ))}
+                {myBookings.map((booking) => (
+                  <div key={booking.id} className="bc-surface rounded-2xl p-4 sm:p-5 space-y-3">
+                    <div className="flex items-start justify-between gap-3">
+                      <div>
+                        <h3 className="text-sm font-semibold text-[var(--bc-text-primary)]">{booking.title}</h3>
+                        <p className="text-xs text-[var(--bc-text-secondary)] mt-0.5">
+                          {booking.customerName} · {booking.appointmentDate.replace('T', ' ')}
+                        </p>
+                      </div>
+                      <span className="text-sm font-bold font-mono-tabular text-[var(--bc-text-primary)]">
+                        {formatCurrency(booking.agreedPrice)}
+                      </span>
+                    </div>
+                    <StatusText status={booking.status} />
+                    <div className="flex flex-wrap gap-2 pt-2.5 border-t border-[var(--bc-border)]">
+                      {(booking.status === 'confirmed' || booking.status === 'in_progress') && (
+                        <button
+                          type="button"
+                          onClick={() => void handleMarkBookingCompleted(booking)}
+                          disabled={pendingBookingAction === `complete-${booking.id}`}
+                          className="inline-flex items-center gap-1.5 px-3.5 py-2 min-h-[38px] rounded-xl bg-[#00B96B] hover:bg-[#00B96B]/90 text-white text-xs font-semibold disabled:opacity-50 cursor-pointer"
+                        >
+                          {pendingBookingAction === `complete-${booking.id}` ? t('Marking complete...') : t('Mark Completed')}
+                        </button>
+                      )}
+                    </div>
+                  </div>
+                ))}
+                </>
+              )}
             </section>
           )}
         </>

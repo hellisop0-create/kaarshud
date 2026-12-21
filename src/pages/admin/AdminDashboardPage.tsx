@@ -21,6 +21,7 @@ import { useMarketplace } from '../../context/MarketplaceContext';
 import {
   adminListBookings,
   adminListDealOffers,
+  adminListWorkCompletionReports,
   adminListJobs,
   adminListLogs,
   adminListProfessionals,
@@ -46,6 +47,7 @@ import {
   Quote,
   Review,
   UserAccount,
+  WorkCompletionReport,
 } from '../../types/marketplace';
 import { StatusText } from '../../components/common/StatusText';
 import { CardSkeleton } from '../../components/common/Feedback';
@@ -60,6 +62,7 @@ type AdminTab =
   | 'customers'
   | 'marketplace'
   | 'deals'
+  | 'workdone'
   | 'settings'
   | 'logs';
 
@@ -147,6 +150,7 @@ export function AdminDashboardPage() {
   const [quotes, setQuotes] = useState<Quote[]>([]);
   const [bookings, setBookings] = useState<Booking[]>([]);
   const [dealOffers, setDealOffers] = useState<ChatMessage[]>([]);
+  const [workDoneReports, setWorkDoneReports] = useState<WorkCompletionReport[]>([]);
   const [dealOffersLoadError, setDealOffersLoadError] = useState('');
   const [reviews, setReviews] = useState<Review[]>([]);
   const [promotions, setPromotions] = useState<LevelUpgradeRequest[]>([]);
@@ -176,7 +180,7 @@ export function AdminDashboardPage() {
   useEffect(() => {
     const paramTab = searchParams.get('tab') as AdminTab;
     if (
-      ['overview', 'professionals', 'promotions', 'customers', 'marketplace', 'deals', 'settings', 'logs'].includes(
+      ['overview', 'professionals', 'promotions', 'customers', 'marketplace', 'deals', 'workdone', 'settings', 'logs'].includes(
         paramTab
       )
     ) {
@@ -188,7 +192,7 @@ export function AdminDashboardPage() {
     setLoading(true);
     setDealOffersLoadError('');
     try {
-      const [u, p, j, q, b, d, r, pr, l] = await Promise.all([
+      const [u, p, j, q, b, d, wd, r, pr, l] = await Promise.all([
         adminListUsers().catch(() => []),
         adminListProfessionals().catch(() => []),
         adminListJobs().catch(() => []),
@@ -200,6 +204,7 @@ export function AdminDashboardPage() {
           );
           return [];
         }),
+        adminListWorkCompletionReports().catch(() => []),
         adminListReviews().catch(() => []),
         adminListPromotionRequests().catch(() => []),
         adminListLogs().catch(() => []),
@@ -210,6 +215,7 @@ export function AdminDashboardPage() {
       setQuotes(q);
       setBookings(b);
       setDealOffers(d);
+      setWorkDoneReports(wd);
       setReviews(r);
       setPromotions(pr);
       setLogs(l);
@@ -348,6 +354,7 @@ export function AdminDashboardPage() {
     { id: 'customers', label: 'Customers', icon: Users },
     { id: 'marketplace', label: 'Marketplace', icon: Layers },
     { id: 'deals', label: 'Deal Offers', icon: Handshake },
+    { id: 'workdone', label: 'Work Done', icon: Check },
     { id: 'settings', label: 'Settings', icon: Settings },
     { id: 'logs', label: 'Audit Logs', icon: ClipboardList },
   ];
@@ -390,6 +397,14 @@ export function AdminDashboardPage() {
       accent: 'text-[#8CC8FF]',
     },
   ];
+
+  const hireRequests = dealOffers
+    .filter((offer) => offer.type === 'hire_request')
+    .sort((a, b) => {
+      const aTime = a.createdAt && 'toDate' in a.createdAt ? a.createdAt.toDate().getTime() : 0;
+      const bTime = b.createdAt && 'toDate' in b.createdAt ? b.createdAt.toDate().getTime() : 0;
+      return bTime - aTime;
+    });
 
   return (
     <div className="max-w-[1280px] mx-auto px-4 sm:px-6 py-8">
@@ -891,6 +906,33 @@ export function AdminDashboardPage() {
                       </span>
                     </div>
                   ))}
+                </div>
+              )}
+            </section>
+          ) : tab === 'workdone' ? (
+            <section className="bc-surface min-w-0 overflow-hidden rounded-2xl p-4 sm:p-6 space-y-4">
+              <div>
+                <h2 className="text-xl font-bold text-[var(--bc-text-primary)]">Work Done Reports</h2>
+                <p className="text-xs text-[var(--bc-text-secondary)] mt-1">Clients who confirmed that their hired work is complete.</p>
+              </div>
+              {hireRequests.length === 0 ? <p className="py-5 text-sm text-[var(--bc-text-secondary)]">No hire requests yet.</p> : (
+                <div className="divide-y divide-[var(--bc-border)]">
+                  {hireRequests.map((request) => {
+                    const report = workDoneReports.find((item) => item.requestId === request.id);
+                    const today = new Date();
+                    const todayKey = [today.getFullYear(), String(today.getMonth() + 1).padStart(2, '0'), String(today.getDate()).padStart(2, '0')].join('-');
+                    const dealDay = request.hireDateTime?.slice(0, 10) || '';
+                    const status = request.offerStatus === 'rejected' ? 'declined' : dealDay < todayKey ? 'expired' : report ? (report.rating ? 'work done' : 'work done — awaiting review') : 'pending';
+                    const statusClass = status === 'work done' ? 'bg-[#00B96B]/10 text-[#00B96B]' : status === 'declined' ? 'bg-[#EF5350]/10 text-[#EF5350]' : status === 'expired' ? 'bg-[var(--bc-bg-elevated)] text-[var(--bc-text-secondary)]' : 'bg-[#F5B942]/10 text-[#F5B942]';
+                    return (
+                    <div key={request.id} className="py-4 space-y-1">
+                      <p className="font-semibold text-[var(--bc-text-primary)]">{request.offerCustomerName || 'Customer'} ↔ {request.offerProfessionalName || 'Professional'}</p>
+                      <p className="text-sm text-[var(--bc-text-primary)]">{request.hireDetails || 'Hire request'}</p>
+                      <p className="text-xs text-[var(--bc-text-secondary)]">{formatCurrency(request.offerAmount || 0)} · Scheduled: {request.hireDateTime || 'Not specified'} · Sent {formatDateTime(request.createdAt)}{report?.rating ? ` · Rating: ${report.rating}/5` : ''}</p>
+                      <span className={`inline-flex rounded-full px-3 py-1 text-xs font-semibold ${statusClass}`}>{status}</span>
+                    </div>
+                    );
+                  })}
                 </div>
               )}
             </section>

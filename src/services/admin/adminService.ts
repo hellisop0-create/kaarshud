@@ -29,11 +29,17 @@ import {
   Review,
   ServiceCategory,
   UserAccount,
+  WorkCompletionReport,
 } from '../../types/marketplace';
 import { DEFAULT_PLATFORM_SETTINGS, DEFAULT_SERVICE_CATEGORIES } from '../../config/marketplace';
 import { createNotification } from '../notifications/notificationService';
 import { resolveStorageFileUrl } from '../firebase/storage';
 import { sanitizeText } from '../../utils/validation';
+
+export async function adminListWorkCompletionReports(): Promise<WorkCompletionReport[]> {
+  const snap = await getDocs(query(collection(db, 'workCompletionReports'), orderBy('createdAt', 'desc'), limit(100)));
+  return snap.docs.map((d) => ({ id: d.id, ...(d.data() as Omit<WorkCompletionReport, 'id'>) }));
+}
 
 export async function getPlatformSettings(): Promise<PlatformSettings> {
   const path = 'platformSettings/marketplace';
@@ -147,7 +153,7 @@ export async function adminListBookings(): Promise<Booking[]> {
 export async function adminListDealOffers(): Promise<ChatMessage[]> {
   const path = 'conversations/*/messages';
   try {
-    const snap = await getDocs(query(collectionGroup(db, 'messages'), where('type', '==', 'offer'), limit(500)));
+    const snap = await getDocs(query(collectionGroup(db, 'messages'), where('type', 'in', ['offer', 'hire_request']), limit(500)));
     return snap.docs
       .map((d) => ({ id: d.id, ...(d.data() as Omit<ChatMessage, 'id'>) }))
       .sort((a, b) => {

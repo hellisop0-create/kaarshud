@@ -173,12 +173,15 @@ export interface ChatMessage {
   senderName: string;
   text?: string;
   imageUrl?: string;
-  type?: 'text' | 'offer';
+  type?: 'text' | 'offer' | 'hire_request' | 'system';
   offerAmount?: number;
   offerCurrency?: 'EUR';
   offerStatus?: 'pending' | 'accepted' | 'rejected';
   offerCustomerName?: string;
   offerProfessionalName?: string;
+  hireDetails?: string;
+  hireDateTime?: string;
+  paymentStatus?: 'coming_soon' | 'unpaid' | 'paid';
   respondedAt?: FirestoreTimestampLike | Date | null;
   readBy: string[];
   createdAt?: FirestoreTimestampLike | Date | null;
@@ -192,6 +195,22 @@ export interface NotificationItem {
   body: string;
   link?: string;
   read: boolean;
+  createdAt?: FirestoreTimestampLike | Date | null;
+}
+
+export interface WorkCompletionReport {
+  id: string;
+  conversationId: string;
+  requestId: string;
+  customerId: string;
+  customerName: string;
+  professionalId: string;
+  professionalName: string;
+  workDetails: string;
+  amount: number;
+  rating?: number;
+  scheduledTime: string;
+  status: 'reported_completed';
   createdAt?: FirestoreTimestampLike | Date | null;
 }
 

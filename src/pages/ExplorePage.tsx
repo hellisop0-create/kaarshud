@@ -22,6 +22,12 @@ export function ExplorePage() {
   const { firebaseUser, userProfile } = useAuth();
   const navigate = useNavigate();
 
+  useEffect(() => {
+    if (userProfile?.role === 'professional') navigate('/professional', { replace: true });
+  }, [navigate, userProfile?.role]);
+
+  if (userProfile?.role === 'professional') return null;
+
   const [professionals, setProfessionals] = useState<ProfessionalProfile[]>([]);
   const [loading, setLoading] = useState(true);
   const [queryText, setQueryText] = useState(initialQuery);
@@ -274,8 +280,6 @@ export function ExplorePage() {
             <ProfessionalCard
               key={pro.id}
               professional={pro}
-              compareSelected={compareList.some((c) => c.id === pro.id)}
-              onToggleCompare={handleToggleCompare}
               onChat={(p) => {
                 if (!firebaseUser) {
                   openLoginRequiredModal({

@@ -1,4 +1,4 @@
-import React, { useCallback, useEffect, useMemo, useState } from 'react';
+import React, { useCallback, useDeferredValue, useEffect, useMemo, useState } from 'react';
 import { Link, useNavigate } from 'react-router-dom';
 import { Search, X, Briefcase, ArrowRight, Plus } from 'lucide-react';
 import { useAuth } from '../context/AuthContext';
@@ -24,6 +24,9 @@ export function LandingPage() {
   const navigate = useNavigate();
 
   const [searchTerm, setSearchTerm] = useState('');
+  // Keep the controlled input immediate while allowing the heavier job
+  // filtering/card rerender to yield to user interaction.
+  const deferredSearchTerm = useDeferredValue(searchTerm);
   const [jobs, setJobs] = useState<JobRequest[]>([]);
   const [myQuotes, setMyQuotes] = useState<Quote[]>([]);
   const [loading, setLoading] = useState(true);
@@ -37,6 +40,7 @@ export function LandingPage() {
   } | null>(null);
 
   const isApprovedPro = professionalProfile?.status === 'approved';
+  const isWorker = userProfile?.role === 'professional' || Boolean(professionalProfile);
 
   const loadJobs = useCallback(async () => {
     setLoading(true);
@@ -70,7 +74,7 @@ export function LandingPage() {
     return null;
   }, [professionalProfile?.lat, professionalProfile?.lng, userProfile?.location, userProfile?.postcode]);
 
-  const normalizedQuery = searchTerm.trim().toLowerCase();
+  const normalizedQuery = deferredSearchTerm.trim().toLowerCase();
 
   const matchingCategories = useMemo(() => {
     if (!normalizedQuery) return [];
@@ -170,7 +174,7 @@ export function LandingPage() {
               {t('Find trusted professionals, compare quotes, and get your next project moving.')}
             </p>
           </div>
-          <div className="flex flex-wrap gap-2.5 pt-1">
+          {!isWorker && <div className="flex flex-wrap gap-2.5 pt-1">
             <Link
               to="/explore"
               className="bc-btn-primary inline-flex min-h-11 items-center justify-center gap-2 rounded-xl px-4 py-2.5 text-sm font-semibold"
@@ -186,7 +190,7 @@ export function LandingPage() {
               <Plus className="h-4 w-4" aria-hidden="true" />
               {t('Post a job')}
             </button>
-          </div>
+          </div>}
         </div>
       </section>
 
@@ -234,7 +238,7 @@ export function LandingPage() {
         )}
       </div>
 
-      {featuredCategories.length > 0 && (
+      {!isWorker && featuredCategories.length > 0 && (
         <section aria-labelledby="featured-services-heading" className="space-y-3">
           <div className="flex items-end justify-between gap-3">
             <div>

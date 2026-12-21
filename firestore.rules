@@ -271,7 +271,8 @@ service cloud.firestore {
       data.keys().hasOnly([
         'conversationId', 'senderId', 'senderName', 'text', 'imageUrl',
         'readBy', 'createdAt', 'type', 'offerAmount', 'offerCurrency',
-        'offerStatus', 'offerCustomerName', 'offerProfessionalName', 'respondedAt'
+        'offerStatus', 'offerCustomerName', 'offerProfessionalName', 'respondedAt',
+        'hireDetails', 'hireDateTime', 'paymentStatus'
       ]) &&
       isValidId(data.conversationId) &&
       isValidId(data.senderId) &&
@@ -279,7 +280,7 @@ service cloud.firestore {
       (!('text' in data) || isBoundedString(data.text, 0, 2000)) &&
       (!('imageUrl' in data) || isBoundedString(data.imageUrl, 0, 1000)) &&
       isBoundedStringList(data.readBy, 5) &&
-      (!('type' in data) || data.type == 'offer') &&
+      (!('type' in data) || data.type in ['offer', 'hire_request', 'system']) &&
       (!('offerAmount' in data) || (
         data.offerAmount is number &&
         data.offerAmount > 0 &&
@@ -290,6 +291,9 @@ service cloud.firestore {
       (!('offerCustomerName' in data) || isBoundedString(data.offerCustomerName, 1, 100)) &&
       (!('offerProfessionalName' in data) || isBoundedString(data.offerProfessionalName, 1, 100)) &&
       (!('respondedAt' in data) || data.respondedAt is timestamp) &&
+      (!('hireDetails' in data) || isBoundedString(data.hireDetails, 1, 2000)) &&
+      (!('hireDateTime' in data) || isBoundedString(data.hireDateTime, 10, 80)) &&
+      (!('paymentStatus' in data) || data.paymentStatus in ['coming_soon', 'unpaid', 'paid']) &&
       data.createdAt is timestamp;
     }
 
@@ -813,6 +817,19 @@ service cloud.firestore {
 
         allow delete: if isAdmin();
       }
+    }
+
+    match /workCompletionReports/{reportId} {
+      allow create: if isVerified() && isValidId(reportId) &&
+        incoming().customerId == request.auth.uid &&
+        incoming().status == 'reported_completed' &&
+        incoming().createdAt == request.time;
+      allow get, list: if isAdmin() ||
+        (isSignedIn() && (resource.data.customerId == request.auth.uid || resource.data.professionalId == request.auth.uid));
+      allow update: if isAdmin() ||
+        (isVerified() && resource.data.customerId == request.auth.uid &&
+          request.resource.data.diff(resource.data).affectedKeys().hasOnly(['rating']));
+      allow delete: if isAdmin();
     }
 
     // Collection-group reads are used only by the admin deal offers screen.

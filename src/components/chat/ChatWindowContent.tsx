@@ -1,5 +1,5 @@
 import React, { useEffect, useRef, useState } from 'react';
-import { Send, Image as ImageIcon, CheckCheck, ArrowLeft, Loader2, Handshake, Check, X } from 'lucide-react';
+import { Send, Image as ImageIcon, CheckCheck, ArrowLeft, Loader2, Handshake, Check, X, ArrowDown } from 'lucide-react';
 import { ChatMessage, Conversation } from '../../types/marketplace';
 import {
   markConversationRead,
@@ -12,6 +12,8 @@ import { useAuth } from '../../context/AuthContext';
 import { useLocale } from '../../context/LocaleContext';
 import { formatCurrency, formatRelativeTime } from '../../utils/formatters';
 import { ResilientImage } from '../common/ResilientImage';
+import { CustomSelect } from '../common/CustomSelect';
+import { listCompletionReportsForCustomer, reportWorkCompleted, updateWorkCompletionRating } from '../../services/completionService';
 
 interface ChatWindowContentProps {
   conversation: Conversation;
@@ -31,8 +33,21 @@ export function ChatWindowContent({
   const [sending, setSending] = useState(false);
   const [uploadingImage, setUploadingImage] = useState(false);
   const [error, setError] = useState('');
-  const [showOfferForm, setShowOfferForm] = useState(false);
+  const [showHireForm, setShowHireForm] = useState(false);
+  const [showHireHint, setShowHireHint] = useState(true);
+  const [showCompletionPrompt, setShowCompletionPrompt] = useState(false);
+  const [showRatingPrompt, setShowRatingPrompt] = useState(false);
+  const [completionHireToRate, setCompletionHireToRate] = useState<ChatMessage | null>(null);
+  const [selectedRating, setSelectedRating] = useState(0);
+  const [completionReportId, setCompletionReportId] = useState('');
+  const [customerCompletionReports, setCustomerCompletionReports] = useState<Array<{ id: string; requestId: string; conversationId: string; rating?: number; scheduledTime: string }>>([]);
   const [offerAmount, setOfferAmount] = useState('');
+  const [hireDetails, setHireDetails] = useState('');
+  const [hireDay] = useState(() => {
+    const today = new Date();
+    return [today.getFullYear(), String(today.getMonth() + 1).padStart(2, '0'), String(today.getDate()).padStart(2, '0')].join('-');
+  });
+  const [hireTime, setHireTime] = useState('');
   const bottomRef = useRef<HTMLDivElement>(null);
   const fileRef = useRef<HTMLInputElement>(null);
 
@@ -40,6 +55,52 @@ export function ChatWindowContent({
   const isCustomer = conversation.customerId === uid;
   const peerName = isCustomer ? conversation.professionalName : conversation.customerName;
   const peerPhoto = isCustomer ? conversation.professionalPhoto : conversation.customerPhoto;
+  const currentHireDayLabel = new Date(`${hireDay}T12:00:00`).toLocaleDateString(undefined, { weekday: 'long', day: 'numeric' });
+  const todayKey = (() => { const today = new Date(); return [today.getFullYear(), String(today.getMonth() + 1).padStart(2, '0'), String(today.getDate()).padStart(2, '0')].join('-'); })();
+  const acceptedHireMessage = [...messages].reverse().find((message) => message.type === 'hire_request' && message.offerStatus === 'accepted' && message.hireDateTime?.slice(0, 10) === todayKey);
+  const completionPromptKey = acceptedHireMessage ? `bluecollor_completion_prompt_${conversation.id}_${acceptedHireMessage.id}` : '';
+  const completionSnoozeKey = acceptedHireMessage ? `bluecollor_completion_snooze_${conversation.id}_${acceptedHireMessage.id}` : '';
+
+  useEffect(() => {
+    setShowCompletionPrompt(false);
+    if (completionPromptKey && sessionStorage.getItem(completionPromptKey) === 'shown') {
+      return;
+    }
+    if (!completionSnoozeKey) return;
+    const snoozeUntil = Number(sessionStorage.getItem(completionSnoozeKey) || 0);
+    const remaining = snoozeUntil - Date.now();
+    if (remaining > 0) {
+      setShowCompletionPrompt(false);
+      const timer = window.setTimeout(() => {
+        sessionStorage.removeItem(completionSnoozeKey);
+        setShowCompletionPrompt(true);
+      }, remaining);
+      return () => window.clearTimeout(timer);
+    }
+    sessionStorage.removeItem(completionSnoozeKey);
+    if (acceptedHireMessage) setShowCompletionPrompt(true);
+  }, [completionPromptKey, completionSnoozeKey, acceptedHireMessage]);
+
+  useEffect(() => {
+    if (!isCustomer || !uid) return;
+    void listCompletionReportsForCustomer(uid).then(setCustomerCompletionReports).catch(() => undefined);
+  }, [isCustomer, uid]);
+
+  useEffect(() => {
+    const pendingReport = customerCompletionReports.find((report) => report.conversationId === conversation.id && !report.rating && report.scheduledTime.slice(0, 10) === todayKey);
+    if (pendingReport && acceptedHireMessage) {
+      setCompletionReportId(pendingReport.id);
+      setCompletionHireToRate(acceptedHireMessage);
+      setShowRatingPrompt(true);
+    }
+  }, [customerCompletionReports, conversation.id, acceptedHireMessage, todayKey]);
+  const hireTimeOptions = Array.from({ length: 29 }, (_, index) => {
+    const totalMinutes = 8 * 60 + index * 30;
+    const hours = Math.floor(totalMinutes / 60);
+    const minutes = totalMinutes % 60;
+    const value = `${String(hours).padStart(2, '0')}:${String(minutes).padStart(2, '0')}`;
+    return { value, label: value };
+  });
 
   useEffect(() => {
     if (!uid) return;
@@ -95,28 +156,6 @@ export function ChatWindowContent({
     }
   };
 
-  const handleOfferSubmit = async (e: React.FormEvent) => {
-    e.preventDefault();
-    const amount = Number(offerAmount);
-    if (!uid || !Number.isFinite(amount) || amount <= 0 || amount > 1000000 || sending) return;
-    setSending(true);
-    setError('');
-    try {
-      await sendChatMessage({
-        conversation,
-        senderId: uid,
-        senderName: userProfile?.fullName || firebaseUser?.displayName || 'Member',
-        offerAmount: amount,
-      });
-      setOfferAmount('');
-      setShowOfferForm(false);
-    } catch (err) {
-      setError(err instanceof Error ? err.message : 'Unable to send price offer.');
-    } finally {
-      setSending(false);
-    }
-  };
-
   const handleOfferResponse = async (message: ChatMessage, decision: 'accepted' | 'rejected') => {
     if (!uid) return;
     setError('');
@@ -127,8 +166,22 @@ export function ChatWindowContent({
     }
   };
 
+  const handleHireSubmit = async (e: React.FormEvent) => {
+    e.preventDefault();
+    const amount = Number(offerAmount);
+    if (!uid || !hireDetails.trim() || !hireDay || !hireTime || !Number.isFinite(amount) || amount <= 0 || sending) return;
+    setSending(true);
+    setError('');
+    try {
+      await sendChatMessage({ conversation, senderId: uid, senderName: userProfile?.fullName || firebaseUser?.displayName || 'Member', offerAmount: amount, hireDetails: hireDetails.trim(), hireDateTime: `${hireDay}T${hireTime}` });
+      setOfferAmount(''); setHireDetails(''); setHireTime(''); setShowHireForm(false);
+    } catch (err) {
+      setError(err instanceof Error ? err.message : 'Unable to send hire request.');
+    } finally { setSending(false); }
+  };
+
   return (
-    <div className="flex flex-col h-full bg-[var(--bc-bg-main)]">
+    <div className="relative flex flex-col h-full bg-[var(--bc-bg-main)]">
       {/* Conversation Bar */}
       <div className="flex items-center gap-3 px-4 py-3 border-b border-[var(--bc-border)] bg-[var(--bc-bg-secondary)] shrink-0 safe-top">
         {onBack && (
@@ -170,7 +223,8 @@ export function ChatWindowContent({
         ) : (
           messages.map((msg) => {
             const mine = msg.senderId === uid;
-            const isOffer = msg.type === 'offer';
+            const isOffer = msg.type === 'offer' || msg.type === 'hire_request';
+            const isHireRequest = msg.type === 'hire_request';
             return (
               <div
                 key={msg.id}
@@ -188,8 +242,9 @@ export function ChatWindowContent({
                 >
                   {isOffer && (
                     <div className="space-y-2">
-                    <p className="text-[11px] font-semibold uppercase tracking-wide text-[#4DA3FF]">{t('Deal price offer')}</p>
+                    <p className="text-[11px] font-semibold uppercase tracking-wide text-[#4DA3FF]">{isHireRequest ? 'Hire request' : t('Deal price offer')}</p>
                       <p className="text-2xl font-bold">{formatCurrency(msg.offerAmount || 0)}</p>
+                      {isHireRequest && <><p className="text-xs text-[var(--bc-text-primary)] whitespace-pre-wrap">{msg.hireDetails}</p><p className="text-xs text-[var(--bc-text-secondary)]">Requested time: {msg.hireDateTime}</p><p className="text-[11px] text-[var(--bc-text-secondary)]">Payment: Coming soon</p></>}
                       <p className="text-xs text-[var(--bc-text-secondary)]">
                         {msg.offerStatus === 'accepted' ? t('Offer accepted') : msg.offerStatus === 'rejected' ? t('Offer declined') : t('Waiting for response')}
                       </p>
@@ -233,17 +288,59 @@ export function ChatWindowContent({
         </div>
       )}
 
-      {/* Composer */}
-      {showOfferForm && (
-        <form onSubmit={handleOfferSubmit} className="flex items-end gap-2 border-t border-[var(--bc-border)] bg-[var(--bc-bg-secondary)] px-3 py-3">
-          <label className="flex-1 text-xs text-[var(--bc-text-secondary)]">
-            {t('Offer amount (EUR)')}
-            <input type="number" min="0.01" max="1000000" step="0.01" required value={offerAmount} onChange={(e) => setOfferAmount(e.target.value)} placeholder={t('e.g. 120')} className="bc-input mt-1 w-full" />
-          </label>
-          <button type="submit" disabled={sending || !offerAmount} className="bc-btn-primary min-h-[44px] rounded-xl px-4 text-sm font-semibold disabled:opacity-50">{t('Send offer')}</button>
-        </form>
+      {isCustomer && showHireHint && !showHireForm && (
+        <div className="pointer-events-auto absolute bottom-[5.2rem] left-3 z-10 w-80 max-w-[calc(100%-1.5rem)] rounded-2xl border-2 border-[#2684FF]/50 bg-[var(--bc-bg-secondary)] px-5 py-4 text-base font-bold text-[var(--bc-text-primary)] shadow-2xl">
+          <button type="button" onClick={() => setShowHireHint(false)} aria-label="Close safety reminder" className="absolute right-2 top-2 rounded-lg p-1 text-[var(--bc-text-secondary)] hover:bg-[var(--bc-bg-elevated)] hover:text-[var(--bc-text-primary)]"><X className="h-4 w-4" /></button>
+          <p className="pr-5">Never deal with a worker without letting us know.</p>
+          <p className="mt-1 text-xs font-normal text-[var(--bc-text-secondary)]">Use the Hire Worker button for a secure request. We wont be responsible for any issues that may arise.</p>
+          <ArrowDown className="absolute -bottom-8 left-14 h-9 w-9 stroke-[3] text-[#2684FF]" aria-hidden="true" />
+        </div>
       )}
 
+      {isCustomer && acceptedHireMessage && showCompletionPrompt && (
+        <div className="absolute bottom-[5.2rem] left-3 right-3 z-20 rounded-2xl border-2 border-[#00B96B]/50 bg-[var(--bc-bg-secondary)] px-5 py-4 shadow-2xl">
+          <p className="text-base font-bold text-[var(--bc-text-primary)]">Let us know when your work is done.</p>
+          <div className="mt-3 flex flex-wrap gap-2">
+            <button type="button" onClick={async () => { if (acceptedHireMessage) { const reportId = await reportWorkCompleted({ conversationId: conversation.id, requestId: acceptedHireMessage.id, customerId: conversation.customerId, customerName: conversation.customerName, professionalId: conversation.professionalId, professionalName: conversation.professionalName, workDetails: acceptedHireMessage.hireDetails || '', amount: acceptedHireMessage.offerAmount || 0, scheduledTime: acceptedHireMessage.hireDateTime || '', rating: 0 }); setCompletionReportId(reportId); setCompletionHireToRate(acceptedHireMessage); } if (completionPromptKey) sessionStorage.setItem(completionPromptKey, 'shown'); setShowCompletionPrompt(false); setShowRatingPrompt(true); }} className="rounded-xl bg-[#00B96B] px-3 py-2 text-xs font-semibold text-white">Yes, my work is done</button>
+            <button type="button" onClick={() => { if (completionSnoozeKey) sessionStorage.setItem(completionSnoozeKey, String(Date.now() + 5 * 60 * 1000)); setShowCompletionPrompt(false); }} className="rounded-xl border border-[var(--bc-border)] px-3 py-2 text-xs font-semibold text-[var(--bc-text-secondary)]">No, it’s not done</button>
+          </div>
+        </div>
+      )}
+
+      {showRatingPrompt && completionHireToRate && (
+        <div className="absolute bottom-[5.2rem] left-3 right-3 z-30 rounded-2xl border-2 border-[#F5B942]/50 bg-[var(--bc-bg-secondary)] px-5 py-4 shadow-2xl">
+          <p className="text-base font-bold text-[var(--bc-text-primary)]">Rate the worker</p>
+          <p className="mt-1 text-xs text-[var(--bc-text-secondary)]">How was the completed work?</p>
+          <div className="mt-3 flex gap-1.5">{[1, 2, 3, 4, 5].map((rating) => <button key={rating} type="button" onClick={() => setSelectedRating(rating)} className={`text-2xl ${rating <= selectedRating ? 'text-[#F5B942]' : 'text-[var(--bc-border)]'}`}>★</button>)}</div>
+          <button type="button" disabled={!selectedRating} onClick={async () => { if (completionReportId) { await updateWorkCompletionRating(completionReportId, selectedRating); setCustomerCompletionReports((reports) => reports.map((report) => report.id === completionReportId ? { ...report, rating: selectedRating } : report)); } setShowRatingPrompt(false); setCompletionHireToRate(null); }} className="mt-3 rounded-xl bg-[#F5B942] px-4 py-2 text-xs font-semibold text-black disabled:opacity-50">Submit rating</button>
+        </div>
+      )}
+
+      {/* Composer */}
+      {showHireForm && (
+        <form onSubmit={handleHireSubmit} className="absolute bottom-[4.5rem] left-0 right-0 z-20 max-h-[70%] space-y-2 overflow-y-auto border-t border-[var(--bc-border)] bg-[var(--bc-bg-secondary)] px-3 py-3 shadow-2xl">
+          <p className="text-xs font-semibold text-[var(--bc-text-primary)]">Hire this worker</p>
+          <textarea required value={hireDetails} onChange={(e) => setHireDetails(e.target.value)} placeholder="Describe the work" className="bc-input min-h-20 w-full" />
+          <div className="text-xs text-[var(--bc-text-secondary)]">The work day (today only)
+            <div className="mt-1 rounded-xl border border-[#2684FF] bg-[#2684FF]/15 px-3 py-2 text-sm font-semibold text-[#4DA3FF]">
+              {currentHireDayLabel}
+            </div>
+          </div>
+          <label className="block text-xs text-[var(--bc-text-secondary)]">Time
+            <CustomSelect
+              value={hireTime}
+              onChange={setHireTime}
+              options={hireTimeOptions}
+              placeholder="Select a time"
+              ariaLabel="Select work time"
+              className="mt-1 w-full"
+            />
+          </label>
+          <input required type="number" min="0.01" max="1000000" step="0.01" value={offerAmount} onChange={(e) => setOfferAmount(e.target.value)} placeholder="Amount in EUR" className="bc-input w-full" />
+          <button type="button" disabled className="w-full rounded-xl border border-[var(--bc-border)] px-3 py-2 text-xs text-[var(--bc-text-secondary)] opacity-70">Payment — Coming soon</button>
+          <button type="submit" disabled={sending || !offerAmount || !hireDetails.trim() || !hireDay || !hireTime} className="bc-btn-primary min-h-[44px] rounded-xl px-4 text-sm font-semibold disabled:opacity-50">Send hire request</button>
+        </form>
+      )}
       <form
         onSubmit={handleSend}
         className="flex items-center gap-2 px-3 py-2.5 border-t border-[var(--bc-border)] bg-[var(--bc-bg-secondary)] shrink-0 safe-bottom"
@@ -268,15 +365,9 @@ export function ChatWindowContent({
             <ImageIcon className="w-4 h-4" />
           )}
         </button>
-        <button
-          type="button"
-          onClick={() => setShowOfferForm((open) => !open)}
-          aria-label={t('Make a price offer')}
-          title={t('Make a price offer')}
-          className={`min-w-[44px] min-h-[44px] rounded-xl transition-colors cursor-pointer shrink-0 flex items-center justify-center ${showOfferForm ? 'text-[#4DA3FF] bg-[var(--bc-bg-elevated)]' : 'text-[var(--bc-text-secondary)] hover:text-[#4DA3FF] hover:bg-[var(--bc-bg-elevated)]'}`}
-        >
-          <Handshake className="w-5 h-5" />
-        </button>
+        {isCustomer && (
+          <button type="button" onClick={() => { setShowHireForm((open) => !open); setShowHireHint(false); }} aria-label="Hire worker" title="Hire worker" className={`min-w-[44px] min-h-[44px] rounded-xl transition-colors cursor-pointer shrink-0 flex items-center justify-center ${showHireForm ? 'text-[#00B96B] bg-[var(--bc-bg-elevated)]' : 'text-[var(--bc-text-secondary)] hover:text-[#00B96B] hover:bg-[var(--bc-bg-elevated)]'}`}><Handshake className="w-5 h-5" /></button>
+        )}
         <input
           type="text"
           value={text}

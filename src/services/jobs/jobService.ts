@@ -170,6 +170,11 @@ export async function listNearbyMatchingJobs(
     const snap = await getDocs(q);
     const effectiveMax = Math.min(5, Math.max(1, maxRadiusKm));
 
+    const normalizeCategory = (value: string | undefined) =>
+      (value || '').trim().toLowerCase().replace(/[^a-z0-9]/g, '');
+    const professionalCategoryId = normalizeCategory(professional.categoryId);
+    const professionalCategoryName = normalizeCategory(professional.categoryName);
+
     return snap.docs
       .map((d) => ({
         id: d.id,
@@ -188,10 +193,10 @@ export async function listNearbyMatchingJobs(
       .filter(({ job, distanceKm }) => {
         const allowedRadius = Math.min(effectiveMax, job.matchingRadiusKm || 3);
         const categoryMatch =
-          job.categoryId === professional.categoryId ||
-          professional.skills.some((s) =>
-            job.categoryName.toLowerCase().includes(s.toLowerCase())
-          );
+          normalizeCategory(job.categoryId) === professionalCategoryId ||
+          normalizeCategory(job.categoryName) === professionalCategoryName ||
+          normalizeCategory(job.categoryId) === professionalCategoryName ||
+          normalizeCategory(job.categoryName) === professionalCategoryId;
         return categoryMatch && distanceKm <= allowedRadius;
       })
       .sort((a, b) => a.distanceKm - b.distanceKm);

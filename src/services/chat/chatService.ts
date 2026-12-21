@@ -4,6 +4,7 @@ import {
   collection,
   doc,
   getDoc,
+  getDocs,
   limit,
   onSnapshot,
   orderBy,
@@ -19,6 +20,7 @@ import { db } from '../firebase/config';
 import { handleFirestoreError, OperationType } from '../firebase/errors';
 import { ChatMessage, Conversation } from '../../types/marketplace';
 import { sanitizeText, VALIDATION_LIMITS } from '../../utils/validation';
+import { createNotification } from '../notifications/notificationService';
 
 export function buildConversationId(customerId: string, professionalId: string): string {
   return [customerId, professionalId].sort().join('__');
@@ -162,6 +164,21 @@ export function subscribeConversationMessages(
   );
 }
 
+export async function listAcceptedHireRequestsForUser(userId: string): Promise<Array<{ message: ChatMessage; conversation: Conversation }>> {
+  const conversationsSnap = await getDocs(query(collection(db, 'conversations'), where('participantIds', 'array-contains', userId), limit(30)));
+  const results: Array<{ message: ChatMessage; conversation: Conversation }> = [];
+  for (const conversationDoc of conversationsSnap.docs) {
+    const conversation = { id: conversationDoc.id, ...(conversationDoc.data() as Omit<Conversation, 'id'>) };
+    if (conversation.professionalId !== userId) continue;
+    const messagesSnap = await getDocs(query(collection(db, `conversations/${conversation.id}/messages`), where('type', '==', 'hire_request'), limit(50)));
+    messagesSnap.docs.forEach((messageDoc) => {
+      const message = { id: messageDoc.id, ...(messageDoc.data() as Omit<ChatMessage, 'id'>) };
+      if (message.offerStatus === 'accepted') results.push({ message, conversation });
+    });
+  }
+  return results;
+}
+
 export async function sendChatMessage(params: {
   conversation: Conversation;
   senderId: string;
@@ -169,12 +186,15 @@ export async function sendChatMessage(params: {
   text?: string;
   imageUrl?: string;
   offerAmount?: number;
+  hireDetails?: string;
+  hireDateTime?: string;
 }): Promise<void> {
   const convId = params.conversation.id;
   const msgPath = `conversations/${convId}/messages`;
   try {
     const cleanText = sanitizeText(params.text || '', VALIDATION_LIMITS.chatMessageMax);
     const isOffer = params.offerAmount !== undefined;
+    const isHireRequest = Boolean(params.hireDetails && params.hireDateTime && isOffer);
     if (!cleanText && !params.imageUrl && !isOffer) return;
     if (isOffer && (!Number.isFinite(params.offerAmount) || params.offerAmount! <= 0 || params.offerAmount! > 1000000)) {
       throw new Error('Offer amount must be between €0.01 and €1,000,000.');
@@ -191,19 +211,24 @@ export async function sendChatMessage(params: {
       text: cleanText,
       imageUrl: params.imageUrl || '',
       ...(isOffer ? {
-        type: 'offer',
+        type: isHireRequest ? 'hire_request' : 'offer',
         offerAmount: params.offerAmount,
         offerCurrency: 'EUR',
         offerStatus: 'pending',
         offerCustomerName: params.conversation.customerName,
         offerProfessionalName: params.conversation.professionalName,
+        ...(isHireRequest ? {
+          hireDetails: sanitizeText(params.hireDetails || '', 2000),
+          hireDateTime: sanitizeText(params.hireDateTime || '', 80),
+          paymentStatus: 'coming_soon',
+        } : {}),
       } : {}),
       readBy: [params.senderId],
       createdAt: serverTimestamp(),
     });
 
     const summary = isOffer
-      ? `Price offer: €${params.offerAmount!.toFixed(2)}`
+      ? `${isHireRequest ? 'Hire request' : 'Price offer'}: €${params.offerAmount!.toFixed(2)}`
       : cleanText ? cleanText.slice(0, 120) : 'Sent an image';
     const convUpdate: Record<string, unknown> = {
       lastMessage: summary,
@@ -235,6 +260,18 @@ export async function respondToDealOffer(params: {
       readBy: arrayUnion(userId),
     });
     const summary = decision === 'accepted' ? 'Price offer accepted' : 'Price offer declined';
+    const original = (await getDoc(doc(db, messagePath))).data() as Partial<ChatMessage> | undefined;
+    if (original?.type === 'hire_request') {
+      await createNotification({
+        userId: conversation.customerId,
+        type: decision === 'accepted' ? 'hire_accepted' : 'hire_declined',
+        title: decision === 'accepted' ? 'Hire request accepted' : 'Hire request declined',
+        body: decision === 'accepted'
+          ? 'Let us know when your work is done.'
+          : 'The worker declined your hire request.',
+        link: '/chats',
+      });
+    }
     const update: Record<string, unknown> = {
       lastMessage: summary,
       lastMessageAt: serverTimestamp(),
