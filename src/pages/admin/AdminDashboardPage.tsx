@@ -15,6 +15,7 @@ import {
   Ban,
   RotateCcw,
   ExternalLink,
+  LoaderCircle,
 } from 'lucide-react';
 import { useAuth } from '../../context/AuthContext';
 import { useMarketplace } from '../../context/MarketplaceContext';
@@ -166,6 +167,7 @@ export function AdminDashboardPage() {
   } | null>(null);
   const [rejectReason, setRejectReason] = useState('');
   const [statusNotice, setStatusNotice] = useState('');
+  const [pendingAction, setPendingAction] = useState<string | null>(null);
 
   // Settings form state
   const [defaultRadius, setDefaultRadius] = useState(settings.defaultMatchingRadiusKm);
@@ -600,18 +602,20 @@ export function AdminDashboardPage() {
                       {pro.status !== 'approved' && (
                         <button
                           type="button"
-                          onClick={() =>
+                          onClick={() => {
+                            setPendingAction(`approve-pro-${pro.id}`);
                             void adminReviewProfessional({
                               profId: pro.id,
                               status: 'approved',
                               adminId,
                               adminEmail,
-                            }).then(loadAll)
-                          }
-                          className="inline-flex items-center gap-1.5 px-3.5 py-2 min-h-[38px] rounded-xl bg-[#00B96B] hover:bg-[#00B96B]/90 text-white text-xs font-semibold cursor-pointer"
+                            }).then(loadAll).finally(() => setPendingAction(null));
+                          }}
+                          disabled={pendingAction === `approve-pro-${pro.id}`}
+                          className="inline-flex items-center gap-1.5 px-3.5 py-2 min-h-[38px] rounded-xl bg-[#00B96B] hover:bg-[#00B96B]/90 text-white text-xs font-semibold cursor-pointer disabled:opacity-60 disabled:cursor-wait"
                         >
-                          <Check className="w-3.5 h-3.5" />
-                          <span>Approve</span>
+                          {pendingAction === `approve-pro-${pro.id}` ? <LoaderCircle className="w-3.5 h-3.5 animate-spin" /> : <Check className="w-3.5 h-3.5" />}
+                          <span>{pendingAction === `approve-pro-${pro.id}` ? 'Approving...' : 'Approve'}</span>
                         </button>
                       )}
                       {pro.status === 'pending' && (
@@ -627,19 +631,21 @@ export function AdminDashboardPage() {
                       {pro.status === 'approved' && (
                         <button
                           type="button"
-                          onClick={() =>
+                          onClick={() => {
+                            setPendingAction(`suspend-pro-${pro.id}`);
                             void adminReviewProfessional({
                               profId: pro.id,
                               status: 'suspended',
                               rejectionReason: 'Suspended by administrator',
                               adminId,
                               adminEmail,
-                            }).then(loadAll)
-                          }
-                          className="inline-flex items-center gap-1.5 px-3.5 py-2 min-h-[38px] rounded-xl border border-[#EF5350]/40 text-[#EF5350] hover:bg-[#EF5350]/10 text-xs font-semibold cursor-pointer"
+                            }).then(loadAll).finally(() => setPendingAction(null));
+                          }}
+                          disabled={pendingAction === `suspend-pro-${pro.id}`}
+                          className="inline-flex items-center gap-1.5 px-3.5 py-2 min-h-[38px] rounded-xl border border-[#EF5350]/40 text-[#EF5350] hover:bg-[#EF5350]/10 text-xs font-semibold cursor-pointer disabled:opacity-60 disabled:cursor-wait"
                         >
-                          <Ban className="w-3.5 h-3.5" />
-                          <span>Suspend</span>
+                          {pendingAction === `suspend-pro-${pro.id}` ? <LoaderCircle className="w-3.5 h-3.5 animate-spin" /> : <Ban className="w-3.5 h-3.5" />}
+                          <span>{pendingAction === `suspend-pro-${pro.id}` ? 'Suspending...' : 'Suspend'}</span>
                         </button>
                       )}
                     </div>

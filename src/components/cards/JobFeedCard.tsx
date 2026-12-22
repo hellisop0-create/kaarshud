@@ -6,6 +6,7 @@ import {
   ChevronUp,
   MessageSquare,
   User,
+  LoaderCircle,
 } from 'lucide-react';
 import { AnimatePresence, motion } from 'motion/react';
 import { JobRequest } from '../../types/marketplace';
@@ -20,6 +21,7 @@ interface JobFeedCardProps {
   onToggleExpand: () => void;
   onViewProfile?: () => void;
   onChatNow?: () => void;
+  chatLoading?: boolean;
   isOwnJob?: boolean;
   actionHint?: string;
 }
@@ -31,6 +33,7 @@ export function JobFeedCard({
   onToggleExpand,
   onViewProfile,
   onChatNow,
+  chatLoading = false,
   isOwnJob = false,
   actionHint,
 }: JobFeedCardProps) {
@@ -245,10 +248,11 @@ export function JobFeedCard({
                     <button
                       type="button"
                       onClick={onChatNow}
-                      className="bc-btn-primary inline-flex items-center gap-1.5 px-3.5 py-2 min-h-[40px] rounded-xl text-xs font-semibold whitespace-nowrap cursor-pointer"
+                      disabled={chatLoading}
+                      className="bc-btn-primary inline-flex items-center gap-1.5 px-3.5 py-2 min-h-[40px] rounded-xl text-xs font-semibold whitespace-nowrap cursor-pointer disabled:opacity-60 disabled:cursor-wait"
                     >
-                      <MessageSquare className="w-3.5 h-3.5" />
-                      <span>{t('Chat Now')}</span>
+                      {chatLoading ? <LoaderCircle className="w-3.5 h-3.5 animate-spin" /> : <MessageSquare className="w-3.5 h-3.5" />}
+                      <span>{chatLoading ? t('Opening chat...') : t('Chat Now')}</span>
                     </button>
                   )}
 

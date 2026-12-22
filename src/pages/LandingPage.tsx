@@ -31,6 +31,7 @@ export function LandingPage() {
   const [myQuotes, setMyQuotes] = useState<Quote[]>([]);
   const [loading, setLoading] = useState(true);
   const [expandedJobId, setExpandedJobId] = useState<string | null>(null);
+  const [chatLoadingJobId, setChatLoadingJobId] = useState<string | null>(null);
   const [quoteModalJob, setQuoteModalJob] = useState<JobRequest | null>(null);
   const [profileCustomer, setProfileCustomer] = useState<{
     id: string;
@@ -390,6 +391,7 @@ export function LandingPage() {
                         })
                     : isApprovedPro && professionalProfile && !isOwnJob && isCompatible
                     ? () => {
+                        setChatLoadingJobId(job.id);
                         void openChatWithParticipant({
                           customerId: job.customerId,
                           customerName: job.customerName,
@@ -402,10 +404,11 @@ export function LandingPage() {
                           if (conv && window.innerWidth < 768) {
                             navigate('/chats');
                           }
-                        });
+                        }).finally(() => setChatLoadingJobId(null));
                       }
                     : undefined
                 }
+                chatLoading={chatLoadingJobId === job.id}
               />
             );
           })
