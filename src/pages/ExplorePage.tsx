@@ -1,6 +1,6 @@
 import React, { useEffect, useMemo, useState } from 'react';
 import { useNavigate, useSearchParams } from 'react-router-dom';
-import { Search, MapPin, X, ArrowRightLeft } from 'lucide-react';
+import { Search, MapPin, X, ArrowRightLeft, Star } from 'lucide-react';
 import { listApprovedProfessionals } from '../services/professionals/professionalService';
 import { ProfessionalProfile } from '../types/marketplace';
 import { useMarketplace } from '../context/MarketplaceContext';
@@ -33,6 +33,9 @@ export function ExplorePage() {
   const [queryText, setQueryText] = useState(initialQuery);
   const [selectedCategory, setSelectedCategory] = useState(initialCategory);
   const [selectedArea, setSelectedArea] = useState('all');
+  const [minimumRating, setMinimumRating] = useState('0');
+  const [availableOnly, setAvailableOnly] = useState(false);
+  const [sortBy, setSortBy] = useState('rating');
   const [compareList, setCompareList] = useState<ProfessionalProfile[]>([]);
 
   useEffect(() => {
@@ -48,8 +51,10 @@ export function ExplorePage() {
 
   const filtered = useMemo(() => {
     const q = queryText.trim().toLowerCase();
-    return professionals.filter((pro) => {
+    const results = professionals.filter((pro) => {
       if (selectedArea !== 'all' && pro.serviceArea !== selectedArea) return false;
+      if (pro.averageRating < Number(minimumRating)) return false;
+      if (availableOnly && !pro.available) return false;
       if (!q) return true;
       return (
         pro.fullName.toLowerCase().includes(q) ||
@@ -58,7 +63,8 @@ export function ExplorePage() {
         pro.skills.some((s) => s.toLowerCase().includes(q))
       );
     });
-  }, [professionals, queryText, selectedArea]);
+    return results.sort((a, b) => sortBy === 'experience' ? b.experienceYears - a.experienceYears : sortBy === 'jobs' ? b.completedJobs - a.completedJobs : b.averageRating - a.averageRating);
+  }, [professionals, queryText, selectedArea, minimumRating, availableOnly, sortBy]);
 
   const handleToggleCompare = (pro: ProfessionalProfile) => {
     setCompareList((prev) => {
@@ -164,6 +170,9 @@ export function ExplorePage() {
             icon={<MapPin className="w-4 h-4" />}
           />
         </div>
+        <div className="md:col-span-4"><CustomSelect ariaLabel="Minimum rating" value={minimumRating} onChange={setMinimumRating} options={[{label:'Any rating',value:'0'},{label:'4+ stars',value:'4'},{label:'4.5+ stars',value:'4.5'}]} icon={<Star className="w-4 h-4" />} /></div>
+        <div className="md:col-span-4"><CustomSelect ariaLabel="Sort professionals" value={sortBy} onChange={setSortBy} options={[{label:'Top rated',value:'rating'},{label:'Most experienced',value:'experience'},{label:'Most completed jobs',value:'jobs'}]} /></div>
+        <label className="md:col-span-4 flex items-center gap-2 px-3 text-sm text-[var(--bc-text-secondary)]"><input type="checkbox" checked={availableOnly} onChange={(e) => setAvailableOnly(e.target.checked)} className="h-4 w-4 accent-[#2684FF]" /> Available professionals only</label>
       </div>
 
       {/* Side-by-Side Comparison Panel */}

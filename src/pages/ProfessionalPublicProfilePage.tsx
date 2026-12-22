@@ -32,6 +32,7 @@ export function ProfessionalPublicProfilePage() {
   const [pro, setPro] = useState<ProfessionalProfile | null>(null);
   const [reviews, setReviews] = useState<Review[]>([]);
   const [completionCount, setCompletionCount] = useState(0);
+  const [satisfiedCount, setSatisfiedCount] = useState(0);
   const [loading, setLoading] = useState(true);
 
   useEffect(() => {
@@ -46,6 +47,7 @@ export function ProfessionalPublicProfilePage() {
         setPro(profile);
         setReviews(revList);
         setCompletionCount(completionReports.length);
+        setSatisfiedCount(completionReports.filter((report) => Number(report.rating) >= 4).length);
       })
       .finally(() => setLoading(false));
   }, [profId]);
@@ -80,6 +82,11 @@ export function ProfessionalPublicProfilePage() {
       ? reviews.reduce((sum, r) => sum + r.rating, 0) / reviews.length
       : pro.averageRating;
   const completedJobs = Math.max(pro.completedJobs || 0, completionCount);
+  const satisfiedClients = Math.max(
+    pro.satisfiedClients || 0,
+    satisfiedCount,
+    reviews.filter((review) => review.rating >= 4).length
+  );
 
   return (
     <div className="max-w-[1000px] mx-auto px-4 sm:px-6 py-8 space-y-8">
@@ -176,7 +183,7 @@ export function ProfessionalPublicProfilePage() {
           <div>
             <p className="text-xs text-[var(--bc-text-secondary)]">{t('Satisfied Clients')}</p>
             <p className="text-xl font-bold text-[var(--bc-text-primary)] mt-0.5">
-              {pro.satisfiedClients}
+              {satisfiedClients}
             </p>
           </div>
           <div>

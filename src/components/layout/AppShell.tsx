@@ -195,6 +195,7 @@ export function AppShell({
       </div>
 
       <main className="flex-1 pb-24">{children}</main>
+      <footer className="border-t border-[var(--bc-border)] px-4 py-6 text-xs text-[var(--bc-text-secondary)]"><div className="mx-auto flex max-w-[1120px] flex-wrap items-center justify-between gap-3"><span>© {new Date().getFullYear()} Kaarshud</span><nav className="flex flex-wrap gap-x-4 gap-y-2"><Link to="/terms">Terms</Link><Link to="/privacy">Privacy</Link><Link to="/refunds">Cancellations</Link><Link to="/support">Help & Support</Link></nav></div></footer>
 
       <FloatingChatButton />
       <MobileBottomNav />

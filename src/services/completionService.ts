@@ -1,4 +1,4 @@
-import { addDoc, collection, doc, getDoc, getDocs, limit, orderBy, query, serverTimestamp, updateDoc, where } from 'firebase/firestore';
+import { addDoc, collection, doc, getDoc, getDocs, limit, query, serverTimestamp, updateDoc, where } from 'firebase/firestore';
 import { db } from './firebase/config';
 import { sanitizeText } from '../utils/validation';
 import { createNotification } from './notifications/notificationService';
@@ -32,7 +32,9 @@ export async function reportWorkCompleted(params: {
 }
 
 export async function listCompletionReportsForCustomer(customerId: string) {
-  const snap = await getDocs(query(collection(db, 'workCompletionReports'), where('customerId', '==', customerId), orderBy('createdAt', 'desc'), limit(100)));
+  // Do not require a composite/indexed sort here. Older reports may also have
+  // been created without a server timestamp, so sorting client-side is safer.
+  const snap = await getDocs(query(collection(db, 'workCompletionReports'), where('customerId', '==', customerId), limit(100)));
   return snap.docs.map((doc) => ({ id: doc.id, ...doc.data() as { requestId: string; conversationId: string; rating?: number; scheduledTime: string } }));
 }
 
@@ -41,6 +43,6 @@ export async function updateWorkCompletionRating(reportId: string, rating: numbe
 }
 
 export async function listCompletionReportsForProfessional(professionalId: string) {
-  const snap = await getDocs(query(collection(db, 'workCompletionReports'), where('professionalId', '==', professionalId), orderBy('createdAt', 'desc'), limit(100)));
+  const snap = await getDocs(query(collection(db, 'workCompletionReports'), where('professionalId', '==', professionalId), limit(100)));
   return snap.docs.map((doc) => ({ id: doc.id, ...doc.data() as { requestId: string; amount: number; workDetails: string; scheduledTime: string; rating?: number } }));
 }

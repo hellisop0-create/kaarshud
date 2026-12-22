@@ -60,6 +60,8 @@ const ProfilePage = lazy(() =>
 const SettingsPage = lazy(() =>
   import('./pages/SettingsPage').then((m) => ({ default: m.SettingsPage }))
 );
+const InfoPage = lazy(() => import('./pages/InfoPage').then((m) => ({ default: m.InfoPage })));
+const NotFoundPage = lazy(() => import('./pages/NotFoundPage').then((m) => ({ default: m.NotFoundPage })));
 
 function RouteFallback() {
   return (
@@ -179,7 +181,11 @@ export default function App() {
                       }
                     />
 
-                    <Route path="*" element={<Navigate to="/" replace />} />
+                    <Route path="/terms" element={<InfoPage type="terms" />} />
+                    <Route path="/privacy" element={<InfoPage type="privacy" />} />
+                    <Route path="/refunds" element={<InfoPage type="refunds" />} />
+                    <Route path="/support" element={<InfoPage type="support" />} />
+                    <Route path="*" element={<NotFoundPage />} />
                   </Routes>
                 </Suspense>
               </AppShell>
