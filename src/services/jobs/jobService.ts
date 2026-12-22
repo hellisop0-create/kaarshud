@@ -57,29 +57,9 @@ export async function createJobRequest(params: {
     const geohash = encodeGeohash(approx.lat, approx.lng);
     const radius = Math.min(5, Math.max(1, params.matchingRadiusKm || 3));
 
-    // Discover matching approved professionals within configured radius (3-5 km)
-    let matchedIds: string[] = [];
-    try {
-      const prosSnap = await getDocs(
-        query(
-          collection(db, 'professionals'),
-          where('status', '==', 'approved'),
-          where('categoryId', '==', params.categoryId),
-          limit(50)
-        )
-      );
-      matchedIds = prosSnap.docs
-        .map((d) => ({ id: d.id, ...(d.data() as Omit<ProfessionalProfile, 'id'>) }))
-        .filter((p) => {
-          if (!p.available) return false;
-          const dist = calculateDistanceKm(approx.lat, approx.lng, p.lat, p.lng);
-          return dist <= radius;
-        })
-        .slice(0, 50)
-        .map((p) => p.userId);
-    } catch {
-      matchedIds = [];
-    }
+    // Save first for a fast customer experience. The trusted onJobCreated
+    // Cloud Function performs matching and notifications after creation.
+    const matchedIds: string[] = [];
 
     await setDoc(jobRef, {
       customerId: params.customerId,
@@ -113,7 +93,7 @@ export async function createJobRequest(params: {
       createdAt: serverTimestamp(),
     });
 
-    await Promise.all(
+    void Promise.all(
       matchedIds.map((professionalId) =>
         createNotification({
           userId: professionalId,
@@ -171,15 +151,10 @@ export async function listNearbyMatchingJobs(
     const q = query(
       collection(db, path),
       where('status', 'in', ['open', 'quoted']),
-      limit(40)
+      limit(100)
     );
     const snap = await getDocs(q);
     const effectiveMax = Math.min(5, Math.max(1, maxRadiusKm));
-
-    const normalizeCategory = (value: string | undefined) =>
-      (value || '').trim().toLowerCase().replace(/[^a-z0-9]/g, '');
-    const professionalCategoryId = normalizeCategory(professional.categoryId);
-    const professionalCategoryName = normalizeCategory(professional.categoryName);
 
     return snap.docs
       .map((d) => ({
@@ -196,16 +171,9 @@ export async function listNearbyMatchingJobs(
         );
         return { job, distanceKm };
       })
-      .filter(({ job, distanceKm }) => {
-        const allowedRadius = Math.min(effectiveMax, job.matchingRadiusKm || 3);
-        const categoryMatch =
-          normalizeCategory(job.categoryId) === professionalCategoryId ||
-          normalizeCategory(job.categoryName) === professionalCategoryName ||
-          normalizeCategory(job.categoryId) === professionalCategoryName ||
-          normalizeCategory(job.categoryName) === professionalCategoryId;
-        // Use the same live jobs as Landing, filtered only by worker category.
-        return categoryMatch;
-      })
+      // Show all open customer jobs to an approved worker. Distance and
+      // category remain useful labels for prioritisation, but neither hides a
+      // legitimate job from the worker dashboard.
       .sort((a, b) => a.distanceKm - b.distanceKm);
   } catch (error) {
     handleFirestoreError(error, OperationType.LIST, path);

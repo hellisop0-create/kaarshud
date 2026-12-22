@@ -194,6 +194,7 @@ export function PostJobPage() {
       });
 
       if (jobId) {
+        window.dispatchEvent(new CustomEvent('kaarshud:job-posted'));
         navigate('/customer');
       }
     } catch (err) {

@@ -324,6 +324,17 @@ export function RegisterPage() {
       }
       await firebaseUser.getIdToken(true);
       setPendingSignupRole(selectedRole);
+      // Email/password accounts are created before verification, so the
+      // initial registration cannot safely write the profile. Create it now,
+      // after Firebase has refreshed the verified token.
+      const normalizedPhone = phone.replace(/\D/g, '');
+      const verifiedPhone = normalizedPhone ? `${countryCode}${normalizedPhone}` : '';
+      await ensureUserProfile(firebaseUser, {
+        fullName,
+        phone: verifiedPhone,
+        country: 'France',
+        role: selectedRole,
+      });
       await refreshProfile();
       const savedProfile = await getUserProfile(firebaseUser.uid);
       if (!savedProfile) {

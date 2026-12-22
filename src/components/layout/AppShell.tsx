@@ -29,7 +29,17 @@ export function AppShell({
   const [notificationPromptClosing, setNotificationPromptClosing] = useState(false);
   const [enablingNotifications, setEnablingNotifications] = useState(false);
   const [showClientPaymentWarning, setShowClientPaymentWarning] = useState(false);
+  const [jobPostedToast, setJobPostedToast] = useState(false);
   const dropdownRef = useRef<HTMLDivElement>(null);
+
+  useEffect(() => {
+    const handleJobPosted = () => {
+      setJobPostedToast(true);
+      window.setTimeout(() => setJobPostedToast(false), 3000);
+    };
+    window.addEventListener('kaarshud:job-posted', handleJobPosted);
+    return () => window.removeEventListener('kaarshud:job-posted', handleJobPosted);
+  }, []);
 
   useEffect(() => {
     function handleClickOutside(event: MouseEvent) {
@@ -230,6 +240,7 @@ export function AppShell({
         </div>
       )}
       <LoginRequiredModal />
+      {jobPostedToast && <div role="status" aria-live="polite" className="fixed right-4 top-5 z-[120] rounded-xl border border-[#00B96B]/40 bg-[#00B96B] px-4 py-3 text-sm font-semibold text-white shadow-2xl">Job posted successfully!</div>}
       {showClientPaymentWarning && (
         <div
           className="fixed inset-0 z-[110] flex items-center justify-center bg-black/60 p-4 backdrop-blur-sm"

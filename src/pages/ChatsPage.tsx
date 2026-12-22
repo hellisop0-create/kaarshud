@@ -145,7 +145,7 @@ export function ChatsPage() {
         <div
           className={`md:col-span-8 flex flex-col min-h-0 ${
             activeConversation
-              ? 'fixed inset-0 z-50 bg-[var(--bc-bg-main)] md:static md:inset-auto md:z-auto'
+              ? 'fixed inset-0 z-30 bg-[var(--bc-bg-main)] pb-16 md:static md:inset-auto md:z-auto md:pb-0'
               : 'hidden md:flex'
           }`}
         >

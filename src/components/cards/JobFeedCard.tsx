@@ -1,4 +1,4 @@
-import React, { useEffect, useRef } from 'react';
+import React, { useEffect, useRef, useState } from 'react';
 import {
   MapPin,
   Calendar,
@@ -7,6 +7,10 @@ import {
   MessageSquare,
   User,
   LoaderCircle,
+  X,
+  ChevronLeft,
+  ChevronRight,
+  ZoomIn,
 } from 'lucide-react';
 import { AnimatePresence, motion } from 'motion/react';
 import { JobRequest } from '../../types/marketplace';
@@ -40,6 +44,8 @@ export function JobFeedCard({
   const { t } = useLocale();
   const cardRef = useRef<HTMLElement>(null);
   const photos = job.photos || [];
+  const [galleryIndex, setGalleryIndex] = useState<number | null>(null);
+  const [zoomed, setZoomed] = useState(false);
   const clientInitials = (job.customerName || 'C')
     .split(' ')
     .map((p) => p[0])
@@ -80,6 +86,17 @@ export function JobFeedCard({
     document.addEventListener('pointerdown', handleOutsidePointer);
     return () => document.removeEventListener('pointerdown', handleOutsidePointer);
   }, [expanded, onToggleExpand]);
+
+  useEffect(() => {
+    if (galleryIndex === null) return;
+    const onKeyDown = (event: KeyboardEvent) => {
+      if (event.key === 'Escape') setGalleryIndex(null);
+      if (event.key === 'ArrowLeft') setGalleryIndex((i) => i === null ? null : (i - 1 + photos.length) % photos.length);
+      if (event.key === 'ArrowRight') setGalleryIndex((i) => i === null ? null : (i + 1) % photos.length);
+    };
+    document.addEventListener('keydown', onKeyDown);
+    return () => document.removeEventListener('keydown', onKeyDown);
+  }, [galleryIndex, photos.length]);
 
   return (
     <article
@@ -143,14 +160,17 @@ export function JobFeedCard({
         {/* Uploaded Photo Thumbnails Only When Customer Uploaded Photos */}
         {!expanded && photos.length > 0 && (
           <div className="flex flex-wrap items-center gap-2">
-            {photos.slice(0, 4).map((photo, idx) => (
-              <div
+            {photos.slice(0, 3).map((photo, idx) => (
+              <button
                 key={idx}
+                type="button"
+                onClick={() => { setGalleryIndex(idx); setZoomed(false); }}
                 className="w-14 h-14 rounded-lg overflow-hidden border border-[var(--bc-border)] shrink-0"
               >
                 <ResilientImage src={photo} alt={`${job.title} photo ${idx + 1}`} />
-              </div>
+              </button>
             ))}
+            {photos.length > 3 && <button type="button" onClick={() => { setGalleryIndex(3); setZoomed(false); }} className="w-14 h-14 rounded-lg border border-[var(--bc-border)] bg-[var(--bc-bg-elevated)] text-xs font-semibold text-[var(--bc-text-primary)]">+{photos.length - 3}</button>}
           </div>
         )}
 
@@ -186,15 +206,18 @@ export function JobFeedCard({
           >
             <div className="px-4 pb-4 pt-3 border-t border-[var(--bc-border)] bg-[var(--bc-bg-secondary)] space-y-3.5">
               {photos.length > 0 && (
-                <div className="grid grid-cols-2 sm:grid-cols-3 gap-2">
-                  {photos.map((photo, idx) => (
-                    <div
+                <div className="flex flex-wrap items-center gap-2">
+                  {photos.slice(0, 3).map((photo, idx) => (
+                    <button
                       key={idx}
-                      className="aspect-[4/3] rounded-xl overflow-hidden border border-[var(--bc-border)]"
+                      type="button"
+                      onClick={() => { setGalleryIndex(idx); setZoomed(false); }}
+                      className="h-16 w-16 rounded-lg overflow-hidden border border-[var(--bc-border)]"
                     >
                       <ResilientImage src={photo} alt={`${job.title} photo ${idx + 1}`} />
-                    </div>
+                    </button>
                   ))}
+                  {photos.length > 3 && <button type="button" onClick={() => { setGalleryIndex(3); setZoomed(false); }} className="h-16 w-16 rounded-lg border border-[var(--bc-border)] bg-[var(--bc-bg-elevated)] text-xs font-semibold text-[var(--bc-text-primary)]">+{photos.length - 3}</button>}
                 </div>
               )}
 
@@ -272,6 +295,18 @@ export function JobFeedCard({
           </motion.div>
         )}
       </AnimatePresence>
+
+      {galleryIndex !== null && photos.length > 0 && (
+        <div className="fixed inset-0 z-[130] bg-black/90 flex items-center justify-center p-4" role="dialog" aria-modal="true" aria-label="Job image gallery">
+          <button type="button" onClick={() => setGalleryIndex(null)} aria-label="Back to job" className="absolute left-4 top-4 z-10 rounded-xl bg-white/10 px-3 py-2 text-sm font-semibold text-white hover:bg-white/20">← Back</button>
+          <button type="button" onClick={() => setGalleryIndex(null)} aria-label="Close gallery" className="absolute right-4 top-4 z-10 rounded-full bg-white/10 p-2 text-white hover:bg-white/20"><X className="w-5 h-5" /></button>
+          <button type="button" onClick={() => setGalleryIndex((galleryIndex - 1 + photos.length) % photos.length)} aria-label="Previous image" className="absolute left-3 sm:left-8 z-10 rounded-full border-2 border-white/80 bg-black/75 p-3 text-white shadow-2xl hover:bg-black"><ChevronLeft className="h-6 w-6" /></button>
+          <button type="button" onClick={() => setGalleryIndex((galleryIndex + 1) % photos.length)} aria-label="Next image" className="absolute right-3 sm:right-8 z-10 rounded-full border-2 border-white/80 bg-black/75 p-3 text-white shadow-2xl hover:bg-black"><ChevronRight className="h-6 w-6" /></button>
+          <button type="button" onClick={() => setZoomed((value) => !value)} aria-label="Zoom image" className="absolute bottom-5 right-5 rounded-xl bg-white/10 p-3 text-white hover:bg-white/20"><ZoomIn className="w-5 h-5" /></button>
+          <img src={photos[galleryIndex]} alt={`${job.title} photo ${galleryIndex + 1}`} onClick={() => setZoomed((value) => !value)} className={`max-h-[88vh] max-w-[88vw] rounded-xl object-contain transition-transform duration-200 cursor-zoom-in ${zoomed ? 'scale-150 cursor-zoom-out' : ''}`} />
+          <span className="absolute bottom-5 left-1/2 -translate-x-1/2 rounded-lg bg-black/50 px-3 py-1.5 text-xs text-white">{galleryIndex + 1} / {photos.length}</span>
+        </div>
+      )}
     </article>
   );
 }

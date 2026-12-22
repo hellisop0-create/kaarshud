@@ -801,7 +801,7 @@ export function ProfessionalDashboardPage({
                 <EmptyState
                   icon={Briefcase}
                   title={t('No nearby matching jobs right now')}
-                  description={`We filter open ${professionalProfile.categoryName} requests within ${settings.maxMatchingRadiusKm} km of ${professionalProfile.serviceArea}.`}
+                  description="Open customer requests across all categories will appear here, sorted by distance."
                 />
               ) : (
                 matchedJobs.map(({ job, distanceKm }) => (

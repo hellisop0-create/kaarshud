@@ -292,9 +292,8 @@ export function LandingPage() {
         </section>
       )}
 
-      {/* Client Job Posts Feed — customers see their marketplace feed; workers
-          use the dedicated Nearby Jobs section in their dashboard. */}
-      {canShowClientActions && <section aria-label="Client job posts" className="space-y-3">
+      {/* Marketplace job feed is visible to customers and approved workers. */}
+      <section aria-label="Client job posts" className="space-y-3">
         <div className="flex items-end justify-between gap-3">
           <div>
             <p className="text-xs font-medium uppercase tracking-[0.12em] text-[var(--bc-text-secondary)]">
@@ -374,7 +373,7 @@ export function LandingPage() {
                   !firebaseUser
                     ? 'Log in as an approved professional to chat.'
                     : professionalProfile && !isOwnJob && !isCompatible
-                    ? "You're not compatible for this job."
+                    ? 'Chat is available for matching trade categories only.'
                     : !isApprovedPro && !isOwnJob
                     ? 'Verified professionals can chat on open jobs.'
                     : undefined
@@ -414,7 +413,7 @@ export function LandingPage() {
             );
           })
         )}
-      </section>}
+      </section>
 
       <CustomerProfileModal
         customer={profileCustomer}
