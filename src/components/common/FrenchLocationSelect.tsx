@@ -31,10 +31,14 @@ export function FrenchLocationSelect({
 
   const results = useMemo(() => {
     const query = normalizeSearch(value.trim());
-    if (!query) return FRENCH_LOCATIONS.slice(0, 30);
-    return FRENCH_LOCATIONS.filter((location) =>
+    const uniqueLocations = FRENCH_LOCATIONS.filter(
+      (location, index, all) => all.findIndex((item) => item.name === location.name) === index
+    );
+
+    if (!query) return uniqueLocations;
+    return uniqueLocations.filter((location) =>
       normalizeSearch(`${location.name} ${location.region}`).includes(query)
-    ).slice(0, 30);
+    );
   }, [value]);
 
   useEffect(() => {

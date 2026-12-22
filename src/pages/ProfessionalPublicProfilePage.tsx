@@ -20,6 +20,7 @@ import { LevelText, StatusText } from '../components/common/StatusText';
 import { CardSkeleton, EmptyState } from '../components/common/Feedback';
 import { formatRelativeTime } from '../utils/formatters';
 import { useLocale } from '../context/LocaleContext';
+import { listCompletionReportsForProfessional } from '../services/completionService';
 
 export function ProfessionalPublicProfilePage() {
   const { t } = useLocale();
@@ -30,6 +31,7 @@ export function ProfessionalPublicProfilePage() {
 
   const [pro, setPro] = useState<ProfessionalProfile | null>(null);
   const [reviews, setReviews] = useState<Review[]>([]);
+  const [completionCount, setCompletionCount] = useState(0);
   const [loading, setLoading] = useState(true);
 
   useEffect(() => {
@@ -38,10 +40,12 @@ export function ProfessionalPublicProfilePage() {
     Promise.all([
       getProfessionalProfile(profId).catch(() => null),
       listProfessionalReviews(profId).catch(() => []),
+      listCompletionReportsForProfessional(profId).catch(() => []),
     ])
-      .then(([profile, revList]) => {
+      .then(([profile, revList, completionReports]) => {
         setPro(profile);
         setReviews(revList);
+        setCompletionCount(completionReports.length);
       })
       .finally(() => setLoading(false));
   }, [profId]);
@@ -75,6 +79,7 @@ export function ProfessionalPublicProfilePage() {
     reviews.length > 0
       ? reviews.reduce((sum, r) => sum + r.rating, 0) / reviews.length
       : pro.averageRating;
+  const completedJobs = Math.max(pro.completedJobs || 0, completionCount);
 
   return (
     <div className="max-w-[1000px] mx-auto px-4 sm:px-6 py-8 space-y-8">
@@ -165,7 +170,7 @@ export function ProfessionalPublicProfilePage() {
           <div>
             <p className="text-xs text-[var(--bc-text-secondary)]">{t('Completed Jobs')}</p>
             <p className="text-xl font-bold text-[var(--bc-text-primary)] mt-0.5">
-              {pro.completedJobs}
+              {completedJobs}
             </p>
           </div>
           <div>

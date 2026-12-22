@@ -523,8 +523,11 @@ export function ProfessionalDashboardPage({
       : nextLevel === 4
       ? thresholds.level4
       : Infinity;
-  const effectiveSatisfiedClients = professionalProfile.satisfiedClients + completionReports.length;
-  const effectiveCompletedJobs = myBookings.filter((booking) => booking.status === 'completed').length + completionReports.length;
+  // These counters are maintained on the professional profile. Do not add
+  // bookings/reports again here, otherwise the same completed work is shown
+  // twice after the counter has been updated.
+  const effectiveSatisfiedClients = professionalProfile.satisfiedClients;
+  const effectiveCompletedJobs = professionalProfile.completedJobs;
 
   const progressPct =
     professionalProfile.level >= 4 || !Number.isFinite(requiredClients)
@@ -886,12 +889,6 @@ export function ProfessionalDashboardPage({
                 ))}
                 </>
               )}
-            </section>
-          ) : section === 'profile' ? (
-            <section className="bc-surface rounded-2xl p-5 space-y-2">
-              <h2 className="text-lg font-semibold text-[var(--bc-text-primary)]">Edit Profile</h2>
-              <p className="text-sm text-[var(--bc-text-secondary)]">Use the professional application form above to update your worker profile.</p>
-              <button type="button" onClick={() => window.scrollTo({ top: 0, behavior: 'smooth' })} className="bc-btn-primary rounded-xl px-4 py-2 text-xs font-semibold">Edit Profile Form</button>
             </section>
           ) : (
             <section className="space-y-4">

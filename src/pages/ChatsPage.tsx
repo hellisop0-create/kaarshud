@@ -53,7 +53,7 @@ export function ChatsPage() {
 
   return (
     <div className="max-w-[1120px] mx-auto px-0 md:px-6 md:py-6">
-      <div className="md:bc-surface md:rounded-2xl overflow-hidden grid grid-cols-1 md:grid-cols-12 min-h-[calc(100dvh-5rem)] md:min-h-0 md:h-[660px]">
+      <div className="md:bc-surface md:rounded-2xl overflow-hidden grid grid-cols-1 md:grid-cols-12 min-h-0 md:h-[660px]">
         {/* Inbox List (Full screen on mobile when no active thread) */}
         <div
           className={`md:col-span-4 border-r border-[var(--bc-border)] flex flex-col bg-[var(--bc-bg-secondary)] ${

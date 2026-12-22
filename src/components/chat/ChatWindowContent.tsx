@@ -40,6 +40,7 @@ export function ChatWindowContent({
   const [completionHireToRate, setCompletionHireToRate] = useState<ChatMessage | null>(null);
   const [selectedRating, setSelectedRating] = useState(0);
   const [completionReportId, setCompletionReportId] = useState('');
+  const [completionReportsLoaded, setCompletionReportsLoaded] = useState(false);
   const [customerCompletionReports, setCustomerCompletionReports] = useState<Array<{ id: string; requestId: string; conversationId: string; rating?: number; scheduledTime: string }>>([]);
   const [offerAmount, setOfferAmount] = useState('');
   const [hireDetails, setHireDetails] = useState('');
@@ -63,6 +64,10 @@ export function ChatWindowContent({
 
   useEffect(() => {
     setShowCompletionPrompt(false);
+    if (!completionReportsLoaded) return;
+    if (customerCompletionReports.some(
+      (report) => report.conversationId === conversation.id && report.requestId === acceptedHireMessage?.id
+    )) return;
     if (completionPromptKey && sessionStorage.getItem(completionPromptKey) === 'shown') {
       return;
     }
@@ -79,12 +84,24 @@ export function ChatWindowContent({
     }
     sessionStorage.removeItem(completionSnoozeKey);
     if (acceptedHireMessage) setShowCompletionPrompt(true);
-  }, [completionPromptKey, completionSnoozeKey, acceptedHireMessage]);
+  }, [completionPromptKey, completionSnoozeKey, acceptedHireMessage, completionReportsLoaded, customerCompletionReports, conversation.id]);
 
   useEffect(() => {
     if (!isCustomer || !uid) return;
-    void listCompletionReportsForCustomer(uid).then(setCustomerCompletionReports).catch(() => undefined);
+    setCompletionReportsLoaded(false);
+    void listCompletionReportsForCustomer(uid)
+      .then(setCustomerCompletionReports)
+      .catch(() => setCustomerCompletionReports([]))
+      .finally(() => setCompletionReportsLoaded(true));
   }, [isCustomer, uid]);
+
+  useEffect(() => {
+    if (!isCustomer || !completionReportsLoaded || !acceptedHireMessage) return;
+    const alreadyReported = customerCompletionReports.some(
+      (report) => report.conversationId === conversation.id && report.requestId === acceptedHireMessage.id
+    );
+    if (alreadyReported) setShowCompletionPrompt(false);
+  }, [isCustomer, completionReportsLoaded, customerCompletionReports, conversation.id, acceptedHireMessage]);
 
   useEffect(() => {
     const pendingReport = customerCompletionReports.find((report) => report.conversationId === conversation.id && !report.rating && report.scheduledTime.slice(0, 10) === todayKey);

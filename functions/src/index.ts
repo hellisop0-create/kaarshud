@@ -129,6 +129,31 @@ export const onBookingUpdated = onDocumentUpdated('bookings/{bookingId}', async 
 });
 
 /**
+ * Chat/hire completion path. These jobs do not create a booking, so they must
+ * update the same worker counters when the customer submits a completion report.
+ */
+export const onWorkCompletionReportCreated = onDocumentCreated('workCompletionReports/{reportId}', async (event) => {
+  const report = event.data?.data();
+  if (!report || report.status !== 'reported_completed' || !report.professionalId) return;
+
+  const markerRef = db.doc(`completionCounterUpdates/${event.params.reportId}`);
+  await db.runTransaction(async (transaction) => {
+    const marker = await transaction.get(markerRef);
+    if (marker.exists) return;
+    transaction.set(markerRef, {
+      reportId: event.params.reportId,
+      professionalId: report.professionalId,
+      createdAt: admin.firestore.FieldValue.serverTimestamp(),
+    });
+    transaction.update(db.doc(`professionals/${report.professionalId}`), {
+      completedJobs: admin.firestore.FieldValue.increment(1),
+      satisfiedClients: admin.firestore.FieldValue.increment(1),
+      updatedAt: admin.firestore.FieldValue.serverTimestamp(),
+    });
+  });
+});
+
+/**
  * Admin-Only Custom Claim & Promotion Validation Callable
  */
 export const setAdminClaim = onCall(async (request) => {

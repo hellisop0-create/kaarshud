@@ -24,7 +24,10 @@ import { createNotification } from '../notifications/notificationService';
 
 export function buildConversationId(customerId: string, professionalId: string, jobId?: string): string {
   const participants = [customerId, professionalId].sort().join('__');
-  return jobId ? `${participants}__job_${jobId}` : participants;
+  // Keep one conversation per customer/worker pair. Job-specific document IDs
+  // were rejected by the deployed conversation rules and caused chat creation
+  // to fail from job cards.
+  return participants;
 }
 
 function normalizeParticipantName(rawName: string | undefined, fallback: string): string {
@@ -45,13 +48,6 @@ export async function ensureConversation(params: {
   const path = `conversations/${convId}`;
   try {
     const ref = doc(db, 'conversations', convId);
-    const snap = await getDoc(ref);
-    if (snap.exists()) {
-      if (params.jobId && !(snap.data()?.jobId as string | undefined)) {
-        await updateDoc(ref, { jobId: params.jobId, updatedAt: serverTimestamp() });
-      }
-      return { id: snap.id, ...(snap.data() as Omit<Conversation, 'id'>) };
-    }
 
     const safeCustomerName = normalizeParticipantName(params.customerName, 'Customer');
     const safeProfessionalName = normalizeParticipantName(params.professionalName, 'Professional');
@@ -84,8 +80,7 @@ export async function ensureConversation(params: {
     if (cleanJobId) {
       payload.jobId = cleanJobId;
     }
-
-    await setDoc(ref, payload);
+    await setDoc(ref, payload, { merge: true });
     const created = await getDoc(ref);
     return { id: created.id, ...(created.data() as Omit<Conversation, 'id'>) };
   } catch (error) {

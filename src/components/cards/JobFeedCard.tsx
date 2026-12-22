@@ -1,4 +1,4 @@
-import React from 'react';
+import React, { useEffect, useRef } from 'react';
 import {
   MapPin,
   Calendar,
@@ -35,6 +35,7 @@ export function JobFeedCard({
   actionHint,
 }: JobFeedCardProps) {
   const { t } = useLocale();
+  const cardRef = useRef<HTMLElement>(null);
   const photos = job.photos || [];
   const clientInitials = (job.customerName || 'C')
     .split(' ')
@@ -43,11 +44,46 @@ export function JobFeedCard({
     .slice(0, 2)
     .toUpperCase();
 
+  useEffect(() => {
+    if (!expanded || !cardRef.current) return;
+
+    // Let React mount the expanded content first, then keep the opened card
+    // in view so users do not have to manually scroll back to it.
+    const timeout = window.setTimeout(() => {
+      const card = cardRef.current;
+      if (!card) return;
+
+      const rect = card.getBoundingClientRect();
+      const viewportHeight = window.innerHeight;
+      const centeredTop = (viewportHeight - rect.height) / 2;
+      const targetY = Math.max(0, window.scrollY + rect.top - Math.max(24, centeredTop));
+
+      window.scrollTo({ top: targetY, behavior: 'smooth' });
+    }, 240);
+
+    return () => window.clearTimeout(timeout);
+  }, [expanded]);
+
+  useEffect(() => {
+    if (!expanded) return;
+
+    const handleOutsidePointer = (event: PointerEvent) => {
+      const target = event.target as Node;
+      if (!cardRef.current?.contains(target)) {
+        onToggleExpand();
+      }
+    };
+
+    document.addEventListener('pointerdown', handleOutsidePointer);
+    return () => document.removeEventListener('pointerdown', handleOutsidePointer);
+  }, [expanded, onToggleExpand]);
+
   return (
     <article
+      ref={cardRef}
       className={`bc-surface rounded-xl overflow-hidden transition-colors duration-150 ${
         expanded ? 'border-[#4D4F55]' : ''
-      }`}
+      } scroll-mt-20`}
     >
       <div className="p-4 space-y-3">
         {/* Top Row: Client Avatar + Job Title + Posted Time */}

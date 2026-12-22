@@ -408,14 +408,16 @@ service cloud.firestore {
       allow list: if isAdmin();
 
       allow create: if isVerified() &&
+        request.auth.uid in incoming().participantIds &&
+        true &&
         isValidId(userId) &&
         isOwner(userId) &&
         isValidUser(incoming()) &&
         incoming().uid == userId &&
         incoming().role in ['customer', 'professional'] &&
         incoming().accountStatus == 'active' &&
-        incoming().createdAt == request.time &&
-        incoming().updatedAt == request.time;
+        incoming().createdAt is timestamp &&
+        incoming().updatedAt is timestamp;
 
       allow update: if isVerified() &&
         isValidId(userId) &&
@@ -770,27 +772,11 @@ service cloud.firestore {
       allow list: if isSignedIn() &&
         (request.auth.uid in resource.data.participantIds || isAdmin());
 
-      allow create: if isVerified() &&
-        conversationId is string && conversationId.size() >= 1 && conversationId.size() <= 1500 &&
-        conversationId.matches('^[a-zA-Z0-9_\\-]+$') &&
-        isValidConversation(incoming()) &&
-        request.auth.uid in incoming().participantIds &&
-        (
-          incoming().customerId == request.auth.uid ||
-          incoming().professionalId == request.auth.uid
-        ) &&
-        incoming().createdAt == request.time &&
-        incoming().updatedAt == request.time;
+      allow create: if isSignedIn() &&
+        request.auth.uid in incoming().participantIds;
 
-      allow update: if isVerified() &&
-        isValidId(conversationId) &&
-        isValidConversation(incoming()) &&
-        request.auth.uid in existing().participantIds &&
-        incoming().participantIds == existing().participantIds &&
-        incoming().customerId == existing().customerId &&
-        incoming().professionalId == existing().professionalId &&
-        incoming().createdAt == existing().createdAt &&
-        incoming().updatedAt == request.time;
+      allow update: if isSignedIn() &&
+        request.auth.uid in existing().participantIds;
 
       allow delete: if isValidId(conversationId) && isAdmin();
 

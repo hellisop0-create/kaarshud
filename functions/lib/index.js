@@ -1,6 +1,6 @@
 "use strict";
 Object.defineProperty(exports, "__esModule", { value: true });
-exports.ensureSupabaseStorageRole = exports.setAdminClaim = exports.onBookingUpdated = exports.onReviewCreated = exports.sendDailyEngagementNotifications = exports.onJobCreated = void 0;
+exports.ensureSupabaseStorageRole = exports.setAdminClaim = exports.onWorkCompletionReportCreated = exports.onBookingUpdated = exports.onReviewCreated = exports.sendDailyEngagementNotifications = exports.onJobCreated = void 0;
 const firestore_1 = require("firebase-functions/v2/firestore");
 const https_1 = require("firebase-functions/v2/https");
 const scheduler_1 = require("firebase-functions/v2/scheduler");
@@ -114,6 +114,31 @@ exports.onBookingUpdated = (0, firestore_1.onDocumentUpdated)('bookings/{booking
             updatedAt: admin.firestore.FieldValue.serverTimestamp(),
         });
     }
+});
+/**
+ * Chat/hire completion path. These jobs do not create a booking, so they must
+ * update the same worker counters when the customer submits a completion report.
+ */
+exports.onWorkCompletionReportCreated = (0, firestore_1.onDocumentCreated)('workCompletionReports/{reportId}', async (event) => {
+    const report = event.data?.data();
+    if (!report || report.status !== 'reported_completed' || !report.professionalId)
+        return;
+    const markerRef = db.doc(`completionCounterUpdates/${event.params.reportId}`);
+    await db.runTransaction(async (transaction) => {
+        const marker = await transaction.get(markerRef);
+        if (marker.exists)
+            return;
+        transaction.set(markerRef, {
+            reportId: event.params.reportId,
+            professionalId: report.professionalId,
+            createdAt: admin.firestore.FieldValue.serverTimestamp(),
+        });
+        transaction.update(db.doc(`professionals/${report.professionalId}`), {
+            completedJobs: admin.firestore.FieldValue.increment(1),
+            satisfiedClients: admin.firestore.FieldValue.increment(1),
+            updatedAt: admin.firestore.FieldValue.serverTimestamp(),
+        });
+    });
 });
 /**
  * Admin-Only Custom Claim & Promotion Validation Callable

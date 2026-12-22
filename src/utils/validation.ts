@@ -42,7 +42,17 @@ export function isValidFrenchPostalCode(postcode: string): boolean {
 
 export function isValidFrenchPhoneNumber(phone: string): boolean {
   const normalized = phone.trim().replace(/[\s().-]/g, '');
-  return /^(?:0[1-9]\d{8}|\+33[1-9]\d{8}|0033[1-9]\d{8})$/.test(normalized);
+  const international = normalized.startsWith('0')
+    ? `+33${normalized.slice(1)}`
+    : normalized.replace(/^0033/, '+33');
+  if (!/^\+33[1-7]\d{8}$/.test(international)) return false;
+
+  // Reject obvious placeholder numbers such as +33 6 00 00 00 00.
+  const nationalDigits = international.slice(3);
+  if (/^(\d)\1+$/.test(nationalDigits)) return false;
+  if (/^0{8,}$/.test(nationalDigits.slice(1))) return false;
+
+  return true;
 }
 
 export function toEuroCents(amount: number): number {

@@ -8,24 +8,18 @@ const HIDDEN_ROUTES = ['/chats', '/auth', '/login', '/register', '/signup', '/ap
 
 export function FloatingChatButton() {
   const { firebaseUser } = useAuth();
-  const { unreadMessagesCount, openLoginRequiredModal } = useMarketplace();
+  const { unreadMessagesCount } = useMarketplace();
   const location = useLocation();
   const navigate = useNavigate();
 
-  if (HIDDEN_ROUTES.includes(location.pathname)) {
+  if (!firebaseUser || HIDDEN_ROUTES.includes(location.pathname)) {
     return null;
   }
 
   return (
     <button
       type="button"
-      onClick={() => {
-        if (!firebaseUser) {
-          openLoginRequiredModal({ type: 'navigate', path: '/chats' });
-          return;
-        }
-        navigate('/chats');
-      }}
+      onClick={() => navigate('/chats')}
       aria-label={
         unreadMessagesCount > 0
           ? `Open messages (${unreadMessagesCount} unread)`

@@ -21,7 +21,7 @@ import {
   getUserProfile,
   logoutUser,
 } from '../../services/auth/authService';
-import { isValidEmail } from '../../utils/validation';
+import { isValidEmail, isValidFrenchPhoneNumber } from '../../utils/validation';
 import { usePostAuthRedirect } from '../../hooks/usePostAuthRedirect';
 import { useLocale } from '../../context/LocaleContext';
 import { CustomSelect } from '../../components/common/CustomSelect';
@@ -394,8 +394,8 @@ export function RegisterPage() {
 
     const normalizedPhone = phone.replace(/\D/g, '');
     const fullPhone = normalizedPhone ? `${countryCode}${normalizedPhone}` : '';
-    if (fullPhone && !/^\+\d{7,15}$/.test(fullPhone)) {
-      setError('Please enter a valid phone number with the selected country code.');
+    if (fullPhone && !isValidFrenchPhoneNumber(fullPhone)) {
+      setError('Please enter a complete valid French phone number, for example +33 6 12 34 56 78.');
       return;
     }
 
