@@ -47,6 +47,7 @@ export function CustomerDashboardPage() {
 
   const [search, setSearch] = useState('');
   const [jobCategoryFilter, setJobCategoryFilter] = useState('all');
+  const [jobStatusFilter, setJobStatusFilter] = useState<'all' | 'completed' | 'not_completed' | 'deleted'>('all');
   const [jobs, setJobs] = useState<JobRequest[]>([]);
   const [quotes, setQuotes] = useState<Quote[]>([]);
   const [bookings, setBookings] = useState<Booking[]>([]);
@@ -86,7 +87,7 @@ export function CustomerDashboardPage() {
     setRemovingJobId(job.id);
     try {
       await updateJobStatus(job.id, 'cancelled');
-      setJobs((current) => current.filter((item) => item.id !== job.id));
+      setJobs((current) => current.map((item) => item.id === job.id ? { ...item, status: 'cancelled' } : item));
       setQuotes((current) => current.filter((quote) => quote.jobId !== job.id));
       setFeedback(t('Job removed'));
     } catch {
@@ -193,9 +194,15 @@ export function CustomerDashboardPage() {
     await loadData();
   };
 
-  const filteredJobs = jobCategoryFilter === 'all'
-    ? jobs
-    : jobs.filter((job) => job.categoryId === jobCategoryFilter);
+  const filteredJobs = jobs.filter((job) => {
+    const matchesCategory = jobCategoryFilter === 'all' || job.categoryId === jobCategoryFilter;
+    const matchesStatus =
+      jobStatusFilter === 'all' ||
+      (jobStatusFilter === 'completed' && job.status === 'completed') ||
+      (jobStatusFilter === 'deleted' && job.status === 'cancelled') ||
+      (jobStatusFilter === 'not_completed' && !['completed', 'cancelled'].includes(job.status));
+    return matchesCategory && matchesStatus;
+  });
 
   return (
     <div className="max-w-[1120px] mx-auto px-3.5 sm:px-6 pt-4 pb-8 space-y-6">
@@ -264,29 +271,43 @@ export function CustomerDashboardPage() {
         <div className="grid grid-cols-1 lg:grid-cols-12 gap-6">
           {/* Job Requests */}
           <section className="lg:col-span-7 space-y-4">
-            <div className="flex items-center justify-between">
-              <h2 className="text-lg font-semibold text-[var(--bc-text-primary)]">
-                Your Job Requests
-              </h2>
-              <div className="flex items-center gap-2">
+            <div className="space-y-2">
+              <div className="flex items-center justify-between gap-2">
+                <h2 className="text-lg font-semibold text-[var(--bc-text-primary)]">
+                  Your Job Requests
+                </h2>
+                <span className="text-xs text-[var(--bc-text-secondary)] tabular-nums">{filteredJobs.length} job{filteredJobs.length === 1 ? '' : 's'}</span>
+              </div>
+              <div className="flex flex-wrap items-center gap-2 w-full">
                 <CustomSelect
                   value={jobCategoryFilter}
                   onChange={setJobCategoryFilter}
                   options={[{ value: 'all', label: 'All categories' }, ...categories.filter((category) => category.active).map((category) => ({ value: category.id, label: category.name }))]}
                   ariaLabel="Filter posted jobs by category"
-                  className="min-w-[170px]"
+                  className="flex-1 min-w-0 sm:min-w-[170px]"
                 />
-                <span className="text-xs text-[var(--bc-text-secondary)] tabular-nums">{filteredJobs.length} job{filteredJobs.length === 1 ? '' : 's'}</span>
+                <CustomSelect
+                  value={jobStatusFilter}
+                  onChange={(value) => setJobStatusFilter(value as typeof jobStatusFilter)}
+                  options={[
+                    { value: 'all', label: 'All jobs' },
+                    { value: 'not_completed', label: 'Not completed' },
+                    { value: 'completed', label: 'Completed' },
+                    { value: 'deleted', label: 'Deleted' },
+                  ]}
+                  ariaLabel="Filter posted jobs by status"
+                  className="flex-1 min-w-0 sm:min-w-[150px]"
+                />
               </div>
             </div>
 
             {filteredJobs.length === 0 ? (
               <EmptyState
                 icon={Briefcase}
-                title={t('No job requests yet')}
+                title={jobStatusFilter === 'deleted' ? 'No deleted jobs here' : jobStatusFilter === 'completed' ? 'No completed jobs here' : jobStatusFilter === 'not_completed' ? 'No active jobs here' : t('No job requests yet')}
                 description="Post your first service request to find verified professionals within 3–5 km."
-                actionLabel="Post a Job"
-                onAction={() => navigate('/customer/post-job')}
+                actionLabel={jobStatusFilter === 'all' ? 'Post a Job' : undefined}
+                onAction={jobStatusFilter === 'all' ? () => navigate('/customer/post-job') : undefined}
               />
             ) : (
               <div className="space-y-4">
@@ -421,7 +442,7 @@ export function CustomerDashboardPage() {
 
           {/* Bookings & Recent Chats */}
           <div className="lg:col-span-5 space-y-6">
-            <section className="space-y-4">
+            {false && <section className="space-y-4">
               <h2 className="text-lg font-semibold text-[var(--bc-text-primary)]">
                 Your Bookings
               </h2>
@@ -506,7 +527,7 @@ export function CustomerDashboardPage() {
                   ))}
                 </div>
               )}
-            </section>
+            </section>}
 
             {/* Recent Conversations */}
             <section className="space-y-3">

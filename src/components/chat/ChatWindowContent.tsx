@@ -40,6 +40,7 @@ export function ChatWindowContent({
   const [completionHireToRate, setCompletionHireToRate] = useState<ChatMessage | null>(null);
   const [selectedRating, setSelectedRating] = useState(0);
   const [completionReportId, setCompletionReportId] = useState('');
+  const [completionSubmitting, setCompletionSubmitting] = useState(false);
   const [completionReportsLoaded, setCompletionReportsLoaded] = useState(false);
   const [customerCompletionReports, setCustomerCompletionReports] = useState<Array<{ id: string; requestId: string; conversationId: string; rating?: number; scheduledTime: string }>>([]);
   const [offerAmount, setOfferAmount] = useState('');
@@ -315,8 +316,9 @@ export function ChatWindowContent({
       )}
 
       {isCustomer && acceptedHireMessage && showCompletionPrompt && (
-        <div className="absolute bottom-[5.2rem] left-3 right-3 z-20 rounded-2xl border-2 border-[#00B96B]/50 bg-[var(--bc-bg-secondary)] px-5 py-4 shadow-2xl">
+        <div onClick={() => setCompletionSubmitting(true)} className="absolute bottom-[5.2rem] left-3 right-3 z-20 rounded-2xl border-2 border-[#00B96B]/50 bg-[var(--bc-bg-secondary)] px-5 py-4 shadow-2xl">
           <p className="text-base font-bold text-[var(--bc-text-primary)]">Let us know when your work is done.</p>
+          {completionSubmitting && <p className="mt-1 inline-flex items-center gap-1.5 text-xs font-semibold text-[#00B96B]"><Loader2 className="h-3.5 w-3.5 animate-spin" /> Saving your response...</p>}
           <div className="mt-3 flex flex-wrap gap-2">
             <button type="button" onClick={async () => { if (acceptedHireMessage) { const reportId = await reportWorkCompleted({ conversationId: conversation.id, requestId: acceptedHireMessage.id, customerId: conversation.customerId, customerName: conversation.customerName, professionalId: conversation.professionalId, professionalName: conversation.professionalName, workDetails: acceptedHireMessage.hireDetails || '', amount: acceptedHireMessage.offerAmount || 0, scheduledTime: acceptedHireMessage.hireDateTime || '', rating: 0 }); setCompletionReportId(reportId); setCompletionHireToRate(acceptedHireMessage); } if (completionPromptKey) sessionStorage.setItem(completionPromptKey, 'shown'); setShowCompletionPrompt(false); setShowRatingPrompt(true); }} className="rounded-xl bg-[#00B96B] px-3 py-2 text-xs font-semibold text-white">Yes, my work is done</button>
             <button type="button" onClick={() => { if (completionSnoozeKey) sessionStorage.setItem(completionSnoozeKey, String(Date.now() + 5 * 60 * 1000)); setShowCompletionPrompt(false); }} className="rounded-xl border border-[var(--bc-border)] px-3 py-2 text-xs font-semibold text-[var(--bc-text-secondary)]">No, it’s not done</button>

@@ -156,7 +156,6 @@ export async function listCustomerJobs(customerId: string): Promise<JobRequest[]
         id: d.id,
         ...(d.data() as Omit<JobRequest, 'id'>),
       }))
-      .filter((job) => job.status !== 'cancelled')
       .sort((a, b) => toMillis(b.createdAt) - toMillis(a.createdAt));
   } catch (error) {
     handleFirestoreError(error, OperationType.LIST, path);

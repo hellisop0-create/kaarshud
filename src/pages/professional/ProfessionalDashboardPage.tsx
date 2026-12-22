@@ -523,11 +523,18 @@ export function ProfessionalDashboardPage({
       : nextLevel === 4
       ? thresholds.level4
       : Infinity;
-  // These counters are maintained on the professional profile. Do not add
-  // bookings/reports again here, otherwise the same completed work is shown
-  // twice after the counter has been updated.
-  const effectiveSatisfiedClients = professionalProfile.satisfiedClients;
-  const effectiveCompletedJobs = professionalProfile.completedJobs;
+  // Prefer the persisted counters, but use the freshly loaded workspace data
+  // as a fallback while Firestore triggers/cache propagation catch up.
+  const completedBookingCount = myBookings.filter((booking) => booking.status === 'completed').length;
+  const effectiveCompletedJobs = Math.max(
+    professionalProfile.completedJobs || 0,
+    completedBookingCount + completionReports.length
+  );
+  const effectiveSatisfiedClients = Math.max(
+    professionalProfile.satisfiedClients || 0,
+    completionReports.length,
+    myReviews.length
+  );
 
   const progressPct =
     professionalProfile.level >= 4 || !Number.isFinite(requiredClients)
