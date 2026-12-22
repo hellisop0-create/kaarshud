@@ -185,6 +185,7 @@ export default function App() {
                     <Route path="/privacy" element={<InfoPage type="privacy" />} />
                     <Route path="/refunds" element={<InfoPage type="refunds" />} />
                     <Route path="/support" element={<InfoPage type="support" />} />
+                    <Route path="/report" element={<InfoPage type="report" />} />
                     <Route path="*" element={<NotFoundPage />} />
                   </Routes>
                 </Suspense>

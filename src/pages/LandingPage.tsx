@@ -292,8 +292,9 @@ export function LandingPage() {
         </section>
       )}
 
-      {/* Client Job Posts Feed */}
-      <section aria-label="Client job posts" className="space-y-3">
+      {/* Client Job Posts Feed — customers see their marketplace feed; workers
+          use the dedicated Nearby Jobs section in their dashboard. */}
+      {canShowClientActions && <section aria-label="Client job posts" className="space-y-3">
         <div className="flex items-end justify-between gap-3">
           <div>
             <p className="text-xs font-medium uppercase tracking-[0.12em] text-[var(--bc-text-secondary)]">
@@ -413,7 +414,7 @@ export function LandingPage() {
             );
           })
         )}
-      </section>
+      </section>}
 
       <CustomerProfileModal
         customer={profileCustomer}

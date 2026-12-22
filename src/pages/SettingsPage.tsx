@@ -73,6 +73,18 @@ export function SettingsPage() {
         <button type="button" onClick={() => void enablePush()} className="bc-btn-secondary inline-flex items-center gap-2 px-4 py-2.5 rounded-xl text-xs font-medium"><Bell className="w-4 h-4 text-[#2684FF]" /> Enable browser alerts</button>
       </section>
 
+      <section className="bc-surface rounded-2xl p-4 sm:p-5 space-y-3">
+        <h2 className="text-sm font-semibold text-[var(--bc-text-primary)]">Help, policies & safety</h2>
+        <p className="text-xs text-[var(--bc-text-secondary)]">Find support or review the rules that keep the marketplace safe.</p>
+        <div className="grid grid-cols-1 sm:grid-cols-2 gap-2">
+          <Link to="/support" className="bc-btn-primary inline-flex items-center justify-center rounded-xl px-4 py-2.5 text-xs font-semibold">Help & Support <ChevronRight className="ml-1 w-4 h-4" /></Link>
+          <Link to="/report" className="bc-btn-secondary inline-flex items-center justify-center rounded-xl px-4 py-2.5 text-xs font-medium">Report a problem <ChevronRight className="ml-1 w-4 h-4" /></Link>
+          <Link to="/terms" className="bc-btn-secondary inline-flex items-center justify-center rounded-xl px-4 py-2.5 text-xs font-medium">Terms & Conditions <ChevronRight className="ml-1 w-4 h-4" /></Link>
+          <Link to="/privacy" className="bc-btn-secondary inline-flex items-center justify-center rounded-xl px-4 py-2.5 text-xs font-medium">Privacy Policy <ChevronRight className="ml-1 w-4 h-4" /></Link>
+          <Link to="/refunds" className="bc-btn-secondary inline-flex items-center justify-center rounded-xl px-4 py-2.5 text-xs font-medium">Cancellation Policy <ChevronRight className="ml-1 w-4 h-4" /></Link>
+        </div>
+      </section>
+
       <section className="bc-surface rounded-2xl p-4 sm:p-5 space-y-2">
         <h2 className="text-sm font-semibold text-[var(--bc-text-primary)]">Account & security</h2>
         <p className="text-xs text-[var(--bc-text-secondary)]">Signed in as {firebaseUser?.email || 'your account'}.</p>

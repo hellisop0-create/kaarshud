@@ -50,9 +50,29 @@ export async function listApprovedProfessionals(options?: {
       limit(options?.limitCount ?? 30)
     );
     const snap = await getDocs(q);
-    return snap.docs.map((d) => ({
+    const profiles = snap.docs.map((d) => ({
       id: d.id,
       ...(d.data() as Omit<ProfessionalProfile, 'id'>),
+    }));
+    // Completion reports are the source of truth for chat-based hires. Merge
+    // them into public cards so counters do not stay at their onboarding 0.
+    return await Promise.all(profiles.map(async (profile) => {
+      try {
+        const reports = await getDocs(query(
+          collection(db, 'workCompletionReports'),
+          where('professionalId', '==', profile.userId),
+          limit(100)
+        ));
+        const completed = reports.size;
+        const satisfied = reports.docs.filter((report) => Number(report.data().rating) >= 4).length;
+        return {
+          ...profile,
+          completedJobs: Math.max(profile.completedJobs || 0, completed),
+          satisfiedClients: Math.max(profile.satisfiedClients || 0, satisfied),
+        };
+      } catch {
+        return profile;
+      }
     }));
   } catch (error) {
     handleFirestoreError(error, OperationType.LIST, path);
