@@ -10,6 +10,7 @@ import { useLocale } from '../../context/LocaleContext';
 import { requestPushPermissionAndToken } from '../../services/notifications/notificationService';
 import { savePushToken } from '../../services/notifications/notificationService';
 import { useAuth } from '../../context/AuthContext';
+import { useMarketplace } from '../../context/MarketplaceContext';
 import { Bell, X, ShieldAlert } from 'lucide-react';
 
 const NOTIFICATION_PROMPT_KEY = 'kaarshud_notification_prompt_dismissed';
@@ -18,7 +19,6 @@ export function AppShell({
   children,
 }: {
   children: React.ReactNode;
-  hideFooter?: boolean;
 }) {
   const { language, setLanguage, t } = useLocale();
   const { firebaseUser, userProfile, authReady, loadingProfile } = useAuth();
@@ -31,6 +31,7 @@ export function AppShell({
   const [showClientPaymentWarning, setShowClientPaymentWarning] = useState(false);
   const [jobPostedToast, setJobPostedToast] = useState(false);
   const dropdownRef = useRef<HTMLDivElement>(null);
+
 
   useEffect(() => {
     const handleJobPosted = () => {
@@ -205,7 +206,6 @@ export function AppShell({
       </div>
 
       <main className="flex-1 pb-24">{children}</main>
-      <footer className="border-t border-[var(--bc-border)] px-4 py-6 text-xs text-[var(--bc-text-secondary)]"><div className="mx-auto flex max-w-[1120px] flex-wrap items-center justify-between gap-3"><span>© {new Date().getFullYear()} Kaarshud</span><nav aria-label="Legal and support links" className="flex flex-wrap gap-2"><Link className="rounded-lg border border-[var(--bc-border)] px-3 py-2 hover:border-[#2684FF] hover:text-[#2684FF]" to="/terms">Terms & Conditions</Link><Link className="rounded-lg border border-[var(--bc-border)] px-3 py-2 hover:border-[#2684FF] hover:text-[#2684FF]" to="/privacy">Privacy Policy</Link><Link className="rounded-lg border border-[var(--bc-border)] px-3 py-2 hover:border-[#2684FF] hover:text-[#2684FF]" to="/refunds">Cancellation Policy</Link><Link className="rounded-lg border border-[var(--bc-border)] px-3 py-2 hover:border-[#2684FF] hover:text-[#2684FF]" to="/report">Report a Problem</Link><Link className="rounded-lg bg-[#2684FF] px-3 py-2 font-semibold text-white hover:bg-[#1769d2]" to="/support">Help & Support</Link></nav></div></footer>
 
       <FloatingChatButton />
       <MobileBottomNav />

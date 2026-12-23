@@ -147,7 +147,10 @@ export function subscribeConversationMessages(
   onData: (messages: ChatMessage[]) => void
 ): Unsubscribe {
   const path = `conversations/${conversationId}/messages`;
-  const q = query(collection(db, path), orderBy('createdAt', 'asc'), limit(100));
+  // Avoid ordering directly in Firestore: a pending serverTimestamp can have a
+  // null createdAt briefly, which makes the just-sent message disappear from
+  // the ordered snapshot before the server timestamp resolves.
+  const q = query(collection(db, path), limit(100));
   return onSnapshot(
     q,
     (snapshot) => {
@@ -155,6 +158,7 @@ export function subscribeConversationMessages(
         id: d.id,
         ...(d.data() as Omit<ChatMessage, 'id'>),
       }));
+      list.sort((a, b) => timestampMillis(a.createdAt) - timestampMillis(b.createdAt));
       onData(list);
     },
     (error) => {
@@ -227,6 +231,16 @@ export async function sendChatMessage(params: {
       createdAt: serverTimestamp(),
     });
 
+    if (otherParticipant && isOffer) {
+      await createNotification({
+        userId: otherParticipant,
+        type: isHireRequest ? 'hire_request' : 'deal_offer',
+        title: isHireRequest ? 'New deal offer' : 'New price offer',
+        body: `${params.senderName} offered €${params.offerAmount!.toFixed(2)}${params.hireDetails ? ` for ${params.hireDetails}` : ''}.`,
+        link: '/chats',
+      });
+    }
+
     const summary = isOffer
       ? `${isHireRequest ? 'Hire request' : 'Price offer'}: €${params.offerAmount!.toFixed(2)}`
       : cleanText ? cleanText.slice(0, 120) : 'Sent an image';
@@ -261,14 +275,17 @@ export async function respondToDealOffer(params: {
     });
     const summary = decision === 'accepted' ? 'Price offer accepted' : 'Price offer declined';
     const original = (await getDoc(doc(db, messagePath))).data() as Partial<ChatMessage> | undefined;
-    if (original?.type === 'hire_request') {
+    if (original?.type === 'hire_request' && otherParticipant) {
+      const responderIsProfessional = conversation.professionalId === userId;
+      const actionPast = decision === 'accepted' ? 'accepted' : 'declined';
+      const actorLabel = responderIsProfessional ? 'Worker' : 'Client';
       await createNotification({
-        userId: conversation.customerId,
+        userId: otherParticipant,
         type: decision === 'accepted' ? 'hire_accepted' : 'hire_declined',
-        title: decision === 'accepted' ? 'Hire request accepted' : 'Hire request declined',
+        title: decision === 'accepted' ? `${actorLabel} accepted your deal` : `${actorLabel} declined your deal`,
         body: decision === 'accepted'
-          ? 'Let us know when your work is done.'
-          : 'The worker declined your hire request.',
+          ? `${actorLabel} ${actionPast} your deal offer.`
+          : `${actorLabel} declined your deal offer.`,
         link: '/chats',
       });
     }

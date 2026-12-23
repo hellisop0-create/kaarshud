@@ -158,21 +158,23 @@ export function ProfilePage() {
         <ArrowRight className="w-4 h-4 text-[#2684FF]" />
       </Link>
 
-      <Link
-        to="/customer"
-        className="bc-surface rounded-2xl p-4 flex items-center justify-between gap-3 hover:border-[#4D4F55] transition-colors"
-      >
-        <div className="flex items-center gap-3">
-          <div className="w-10 h-10 rounded-xl bg-[var(--bc-bg-elevated)] text-[#2684FF] flex items-center justify-center">
-            <LayoutDashboard className="w-5 h-5" />
+      {effectiveRole === 'customer' && (
+        <Link
+          to="/customer"
+          className="bc-surface rounded-2xl p-4 flex items-center justify-between gap-3 hover:border-[#4D4F55] transition-colors"
+        >
+          <div className="flex items-center gap-3">
+            <div className="w-10 h-10 rounded-xl bg-[var(--bc-bg-elevated)] text-[#2684FF] flex items-center justify-center">
+              <LayoutDashboard className="w-5 h-5" />
+            </div>
+            <div>
+              <p className="text-sm font-semibold text-[var(--bc-text-primary)]">My Posted Jobs</p>
+              <p className="text-xs text-[var(--bc-text-secondary)]">View jobs you posted</p>
+            </div>
           </div>
-          <div>
-            <p className="text-sm font-semibold text-[var(--bc-text-primary)]">My Posted Jobs</p>
-            <p className="text-xs text-[var(--bc-text-secondary)]">View jobs you posted</p>
-          </div>
-        </div>
-        <ArrowRight className="w-4 h-4 text-[#2684FF]" />
-      </Link>
+          <ArrowRight className="w-4 h-4 text-[#2684FF]" />
+        </Link>
+      )}
 
       {effectiveRole !== 'professional' && effectiveRole !== 'admin' && (
         <section className="bc-surface rounded-2xl p-4 sm:p-5 space-y-3">

@@ -64,6 +64,28 @@ export const onJobCreated = onDocumentCreated('jobs/{jobId}', async (event) => {
   }
 });
 
+/** Sends a web push whenever an in-app notification is created. */
+export const onNotificationCreated = onDocumentCreated('notifications/{notificationId}', async (event) => {
+  const notification = event.data?.data();
+  if (!notification?.userId) return;
+
+  const userSnap = await db.doc(`users/${notification.userId}`).get();
+  const tokens = userSnap.data()?.fcmTokens;
+  if (!Array.isArray(tokens) || tokens.length === 0) return;
+
+  await admin.messaging().sendEachForMulticast({
+    tokens: tokens.filter((token: unknown): token is string => typeof token === 'string' && token.length > 0),
+    notification: {
+      title: notification.title || 'Kaarshud update',
+      body: notification.body || 'You have a new marketplace update.',
+    },
+    data: {
+      link: notification.link || '/',
+      notificationId: event.params.notificationId,
+    },
+  });
+});
+
 /** Sends one useful, non-spammy engagement reminder per user each day. */
 export const sendDailyEngagementNotifications = onSchedule('0 10 * * *', async () => {
   const dateKey = new Intl.DateTimeFormat('en-CA', { timeZone: 'Asia/Karachi' }).format(new Date());

@@ -858,15 +858,28 @@ export function ProfessionalDashboardPage({
                 />
               ) : (
                 <>
-                {acceptedHireRequests.map(({ message, conversation }) => (
+                {acceptedHireRequests
+                  .slice()
+                  .sort((a, b) => new Date(b.message.hireDateTime || '').getTime() - new Date(a.message.hireDateTime || '').getTime())
+                  .map(({ message, conversation }) => (
                   <div key={message.id} className="bc-surface rounded-2xl border border-[#4DA3FF]/30 p-4 sm:p-5 space-y-2">
                     <div className="flex items-start justify-between gap-3"><div><h3 className="text-sm font-semibold text-[var(--bc-text-primary)]">{message.hireDetails || 'Chat hire request'}</h3><p className="text-xs text-[var(--bc-text-secondary)] mt-0.5">{conversation.customerName} · {message.hireDateTime}</p></div><span className="text-sm font-bold font-mono-tabular">{formatCurrency(message.offerAmount || 0)}</span></div>
                     <StatusText status="confirmed" />
                     <p className="text-xs text-[#00B96B]">Hire accepted — work is active.</p>
                     {completionReports.find((report) => report.requestId === message.id)?.rating && <p className="text-xs font-semibold text-[#F5B942]">Client rating: {completionReports.find((report) => report.requestId === message.id)?.rating}/5</p>}
                   </div>
-                ))}
-                {myBookings.filter((booking) => bookingFilter === 'all' || (bookingFilter === 'completed' ? booking.status === 'completed' : booking.status !== 'completed')).map((booking) => (
+                  ))}
+                {myBookings
+                  .filter((booking) => bookingFilter === 'all' || (bookingFilter === 'completed' ? booking.status === 'completed' : booking.status !== 'completed'))
+                  .slice()
+                  .sort((a, b) => {
+                    const getTime = (booking: Booking) => {
+                      if (booking.createdAt && typeof booking.createdAt === 'object' && 'seconds' in booking.createdAt) return Number(booking.createdAt.seconds) * 1000;
+                      return new Date(booking.appointmentDate).getTime() || 0;
+                    };
+                    return getTime(b) - getTime(a);
+                  })
+                  .map((booking) => (
                   <div key={booking.id} className="bc-surface rounded-2xl p-4 sm:p-5 space-y-3">
                     <div className="flex items-start justify-between gap-3">
                       <div>
@@ -893,7 +906,7 @@ export function ProfessionalDashboardPage({
                       )}
                     </div>
                   </div>
-                ))}
+                  ))}
                 </>
               )}
             </section>

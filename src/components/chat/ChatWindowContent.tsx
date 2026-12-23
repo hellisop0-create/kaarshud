@@ -44,6 +44,8 @@ export function ChatWindowContent({
   const [completionReportsLoaded, setCompletionReportsLoaded] = useState(false);
   const [customerCompletionReports, setCustomerCompletionReports] = useState<Array<{ id: string; requestId: string; conversationId: string; rating?: number; scheduledTime: string }>>([]);
   const [offerAmount, setOfferAmount] = useState('');
+  const [counterOfferAmount, setCounterOfferAmount] = useState('');
+  const [showCounterOffer, setShowCounterOffer] = useState(false);
   const [hireDetails, setHireDetails] = useState('');
   const [hireDay] = useState(() => {
     const today = new Date();
@@ -130,23 +132,33 @@ export function ChatWindowContent({
   }, [conversation.id, uid]);
 
   useEffect(() => {
-    bottomRef.current?.scrollIntoView({ behavior: 'smooth' });
-  }, [messages.length]);
+    const frame = window.requestAnimationFrame(() => {
+      bottomRef.current?.scrollIntoView({ behavior: 'smooth', block: 'end' });
+    });
+    return () => window.cancelAnimationFrame(frame);
+  }, [conversation.id, messages.length]);
 
   const handleSend = async (e: React.FormEvent) => {
     e.preventDefault();
     if (!uid || !text.trim() || sending) return;
     setSending(true);
     setError('');
+    const messageText = text.trim();
+    // Clear the composer immediately so the already-submitted text does not
+    // remain visible while Firestore finishes the write.
+    setText('');
     try {
       await sendChatMessage({
         conversation,
         senderId: uid,
         senderName: userProfile?.fullName || firebaseUser?.displayName || 'Member',
-        text: text.trim(),
+        text: messageText,
       });
-      setText('');
+      window.requestAnimationFrame(() => {
+        bottomRef.current?.scrollIntoView({ behavior: 'smooth', block: 'end' });
+      });
     } catch (err) {
+      setText(messageText);
       setError(err instanceof Error ? err.message : 'Unable to send message.');
     } finally {
       setSending(false);
@@ -182,6 +194,27 @@ export function ChatWindowContent({
     } catch (err) {
       setError(err instanceof Error ? err.message : 'Unable to respond to offer.');
     }
+  };
+
+  const handleCounterOffer = async (message: ChatMessage) => {
+    const amount = Number(counterOfferAmount);
+    if (!uid || !Number.isFinite(amount) || amount <= 0 || sending) return;
+    setSending(true);
+    setError('');
+    try {
+      await sendChatMessage({
+        conversation,
+        senderId: uid,
+        senderName: userProfile?.fullName || firebaseUser?.displayName || 'Member',
+        offerAmount: amount,
+        hireDetails: message.hireDetails || 'Counter offer',
+        hireDateTime: message.hireDateTime || `${hireDay}T${hireTime || '09:00'}`,
+      });
+      setCounterOfferAmount('');
+      setShowCounterOffer(false);
+    } catch (err) {
+      setError(err instanceof Error ? err.message : 'Unable to send counter offer.');
+    } finally { setSending(false); }
   };
 
   const handleHireSubmit = async (e: React.FormEvent) => {
@@ -260,20 +293,42 @@ export function ChatWindowContent({
                 >
                   {isOffer && (
                     <div className="space-y-2">
-                    <p className="text-[11px] font-semibold uppercase tracking-wide text-[#4DA3FF]">{isHireRequest ? 'Hire request' : t('Deal price offer')}</p>
+                    <p className="text-[11px] font-semibold uppercase tracking-wide text-[#4DA3FF]">
+                      {isHireRequest
+                        ? (mine ? (isCustomer ? 'Your deal offer' : 'Your worker deal offer') : (isCustomer ? 'Worker deal offer' : 'Client deal offer'))
+                        : t('Deal price offer')}
+                    </p>
                       <p className="text-2xl font-bold">{formatCurrency(msg.offerAmount || 0)}</p>
                       {isHireRequest && <><p className="text-xs text-[var(--bc-text-primary)] whitespace-pre-wrap">{msg.hireDetails}</p><p className="text-xs text-[var(--bc-text-secondary)]">Requested time: {msg.hireDateTime}</p><p className="text-[11px] text-[var(--bc-text-secondary)]">Payment: Coming soon</p></>}
-                      <p className="text-xs text-[var(--bc-text-secondary)]">
+                      <p className={`inline-flex rounded-full px-2.5 py-1 text-xs font-semibold ${
+                        msg.offerStatus === 'accepted'
+                          ? 'bg-[#00B96B]/15 text-[#00B96B]'
+                          : msg.offerStatus === 'rejected'
+                          ? 'bg-[#EF5350]/15 text-[#EF5350]'
+                          : 'bg-[var(--bc-bg-elevated)] text-[var(--bc-text-secondary)]'
+                      }`}>
                         {msg.offerStatus === 'accepted' ? t('Offer accepted') : msg.offerStatus === 'rejected' ? t('Offer declined') : t('Waiting for response')}
                       </p>
                       {!mine && msg.offerStatus === 'pending' && (
-                        <div className="flex gap-2 pt-1">
+                        <div className="space-y-2 pt-1">
+                        <div className="flex gap-2">
                           <button type="button" onClick={() => void handleOfferResponse(msg, 'accepted')} className="inline-flex items-center gap-1 rounded-lg bg-[#00B96B]/15 px-3 py-2 text-xs font-semibold text-[#00B96B]">
                             <Check className="h-3.5 w-3.5" /> {t('Accept')}
                           </button>
                           <button type="button" onClick={() => void handleOfferResponse(msg, 'rejected')} className="inline-flex items-center gap-1 rounded-lg bg-[#EF5350]/10 px-3 py-2 text-xs font-semibold text-[#EF5350]">
                             <X className="h-3.5 w-3.5" /> Decline
                           </button>
+                        </div>
+                        <label className="flex items-center gap-2 text-xs text-[var(--bc-text-secondary)]">
+                          <input type="checkbox" checked={showCounterOffer} onChange={(event) => setShowCounterOffer(event.target.checked)} />
+                          Not satisfied with your offer
+                        </label>
+                        {showCounterOffer && (
+                          <div className="flex gap-2">
+                            <input type="number" min="0.01" step="0.01" inputMode="decimal" value={counterOfferAmount} onChange={(event) => setCounterOfferAmount(event.target.value)} placeholder="Your amount" className="bc-input min-w-0 flex-1 rounded-lg px-2 py-2 text-xs" />
+                            <button type="button" disabled={!counterOfferAmount || sending} onClick={() => void handleCounterOffer(msg)} className="bc-btn-primary rounded-lg px-3 py-2 text-xs font-semibold disabled:opacity-50">Offer</button>
+                          </div>
+                        )}
                         </div>
                       )}
                     </div>
@@ -357,7 +412,10 @@ export function ChatWindowContent({
           </label>
           <input required type="number" min="0.01" max="1000000" step="0.01" value={offerAmount} onChange={(e) => setOfferAmount(e.target.value)} placeholder="Amount in EUR" className="bc-input w-full" />
           <button type="button" disabled className="w-full rounded-xl border border-[var(--bc-border)] px-3 py-2 text-xs text-[var(--bc-text-secondary)] opacity-70">Payment — Coming soon</button>
-          <button type="submit" disabled={sending || !offerAmount || !hireDetails.trim() || !hireDay || !hireTime} className="bc-btn-primary min-h-[44px] rounded-xl px-4 text-sm font-semibold disabled:opacity-50">Send hire request</button>
+          <button type="submit" disabled={sending || !offerAmount || !hireDetails.trim() || !hireDay || !hireTime} className="bc-btn-primary inline-flex min-h-[44px] items-center justify-center gap-2 rounded-xl px-4 text-sm font-semibold disabled:opacity-50">
+            {sending && <Loader2 className="h-4 w-4 animate-spin" />}
+            {sending ? 'Sending hire request...' : 'Send hire request'}
+          </button>
         </form>
       )}
       <form

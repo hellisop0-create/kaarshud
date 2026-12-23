@@ -161,7 +161,12 @@ export async function listNearbyMatchingJobs(
         id: d.id,
         ...(d.data() as Omit<JobRequest, 'id'>),
       }))
-      .filter((job) => job.customerId !== professional.userId)
+      .filter(
+        (job) =>
+          job.customerId !== professional.userId &&
+          (job.categoryId === professional.categoryId ||
+            job.categoryName.trim().toLowerCase() === professional.categoryName.trim().toLowerCase())
+      )
       .map((job) => {
         const distanceKm = calculateDistanceKm(
           professional.lat,
@@ -171,9 +176,6 @@ export async function listNearbyMatchingJobs(
         );
         return { job, distanceKm };
       })
-      // Show all open customer jobs to an approved worker. Distance and
-      // category remain useful labels for prioritisation, but neither hides a
-      // legitimate job from the worker dashboard.
       .sort((a, b) => a.distanceKm - b.distanceKm);
   } catch (error) {
     handleFirestoreError(error, OperationType.LIST, path);

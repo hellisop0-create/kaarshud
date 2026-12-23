@@ -5,7 +5,6 @@ import {
   doc,
   limit,
   onSnapshot,
-  orderBy,
   query,
   serverTimestamp,
   updateDoc,
@@ -55,18 +54,21 @@ export function subscribeNotifications(
   const q = query(
     collection(db, path),
     where('userId', '==', userId),
-    orderBy('createdAt', 'desc'),
     limit(25)
   );
   return onSnapshot(
     q,
     (snapshot) => {
-      onData(
-        snapshot.docs.map((d) => ({
+      const items = snapshot.docs.map((d) => ({
           id: d.id,
           ...(d.data() as Omit<NotificationItem, 'id'>),
-        }))
-      );
+        }));
+      items.sort((a, b) => {
+        const aSeconds = typeof a.createdAt === 'object' && a.createdAt && 'seconds' in a.createdAt ? Number(a.createdAt.seconds) : 0;
+        const bSeconds = typeof b.createdAt === 'object' && b.createdAt && 'seconds' in b.createdAt ? Number(b.createdAt.seconds) : 0;
+        return bSeconds - aSeconds;
+      });
+      onData(items);
     },
     (error) => {
       handleFirestoreError(error, OperationType.LIST, path);

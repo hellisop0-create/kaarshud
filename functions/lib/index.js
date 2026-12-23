@@ -1,6 +1,6 @@
 "use strict";
 Object.defineProperty(exports, "__esModule", { value: true });
-exports.ensureSupabaseStorageRole = exports.setAdminClaim = exports.onWorkCompletionReportCreated = exports.onBookingUpdated = exports.onReviewCreated = exports.sendDailyEngagementNotifications = exports.onJobCreated = void 0;
+exports.ensureSupabaseStorageRole = exports.setAdminClaim = exports.onWorkCompletionReportCreated = exports.onBookingUpdated = exports.onReviewCreated = exports.sendDailyEngagementNotifications = exports.onNotificationCreated = exports.onJobCreated = void 0;
 const firestore_1 = require("firebase-functions/v2/firestore");
 const https_1 = require("firebase-functions/v2/https");
 const scheduler_1 = require("firebase-functions/v2/scheduler");
@@ -57,6 +57,27 @@ exports.onJobCreated = (0, firestore_1.onDocumentCreated)('jobs/{jobId}', async 
         batch.update(event.data.ref, { matchedProfessionalIds: matchedIds });
         await batch.commit();
     }
+});
+/** Sends a web push whenever an in-app notification is created. */
+exports.onNotificationCreated = (0, firestore_1.onDocumentCreated)('notifications/{notificationId}', async (event) => {
+    const notification = event.data?.data();
+    if (!notification?.userId)
+        return;
+    const userSnap = await db.doc(`users/${notification.userId}`).get();
+    const tokens = userSnap.data()?.fcmTokens;
+    if (!Array.isArray(tokens) || tokens.length === 0)
+        return;
+    await admin.messaging().sendEachForMulticast({
+        tokens: tokens.filter((token) => typeof token === 'string' && token.length > 0),
+        notification: {
+            title: notification.title || 'Kaarshud update',
+            body: notification.body || 'You have a new marketplace update.',
+        },
+        data: {
+            link: notification.link || '/',
+            notificationId: event.params.notificationId,
+        },
+    });
 });
 /** Sends one useful, non-spammy engagement reminder per user each day. */
 exports.sendDailyEngagementNotifications = (0, scheduler_1.onSchedule)('0 10 * * *', async () => {
