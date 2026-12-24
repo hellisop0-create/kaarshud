@@ -81,6 +81,49 @@ function ScrollToTop() {
   return null;
 }
 
+// Give every clickable control immediate feedback, including small synchronous
+// actions that otherwise look like the click did not register.
+function GlobalClickFeedback() {
+  const { pathname } = useLocation();
+
+  useEffect(() => {
+    document.querySelectorAll<HTMLElement>('[data-persist-loading="true"]').forEach((control) => {
+      control.removeAttribute('data-persist-loading');
+      control.removeAttribute('aria-busy');
+    });
+  }, [pathname]);
+
+  useEffect(() => {
+    const timers = new WeakMap<HTMLElement, number>();
+    const handleClick = (event: MouseEvent) => {
+      const target = event.target as HTMLElement | null;
+      const control = target?.closest<HTMLElement>('button, a[role="button"], [data-loading-button="true"]');
+      if (!control || control.hasAttribute('disabled') || control.getAttribute('aria-busy') === 'true') return;
+
+      control.setAttribute('aria-busy', 'true');
+      const isNavigation = control.matches('a[href]');
+      if (isNavigation) {
+        control.setAttribute('data-persist-loading', 'true');
+        return;
+      }
+      const previousTimer = timers.get(control);
+      if (previousTimer) window.clearTimeout(previousTimer);
+      const timer = window.setTimeout(() => {
+        // Long-running actions manage their own aria-busy state; only clear the
+        // short global acknowledgement if the control was not updated by React.
+        if (!control.hasAttribute('data-persist-loading')) control.removeAttribute('aria-busy');
+        timers.delete(control);
+      }, 900);
+      timers.set(control, timer);
+    };
+
+    document.addEventListener('click', handleClick, true);
+    return () => document.removeEventListener('click', handleClick, true);
+  }, []);
+
+  return null;
+}
+
 export default function App() {
   return (
     <ErrorBoundary>
@@ -90,6 +133,7 @@ export default function App() {
           <MarketplaceProvider>
             <BrowserRouter>
               <ScrollToTop />
+              <GlobalClickFeedback />
               <AppShell>
                 <Suspense fallback={<RouteFallback />}>
                   <Routes>

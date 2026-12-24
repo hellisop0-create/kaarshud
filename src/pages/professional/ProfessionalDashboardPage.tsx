@@ -169,6 +169,12 @@ export function ProfessionalDashboardPage({
   }, [loadWorkspace]);
 
   useEffect(() => {
+    if (section === 'profile') {
+      window.scrollTo({ top: 0, left: 0, behavior: 'auto' });
+    }
+  }, [section]);
+
+  useEffect(() => {
     const refreshOnReturn = () => {
       if (document.visibilityState === 'visible') void loadWorkspace();
     };
@@ -318,6 +324,15 @@ export function ProfessionalDashboardPage({
   if (!professionalProfile || (professionalProfile.status === 'rejected' && editingRejected) || section === 'profile') {
     return (
       <div className="max-w-[820px] mx-auto px-4 sm:px-6 py-8 space-y-6">
+        {professionalProfile && section === 'profile' && (
+          <button
+            type="button"
+            onClick={() => setSection('overview')}
+            className="inline-flex items-center gap-2 text-sm font-semibold text-[var(--bc-text-secondary)] hover:text-[var(--bc-text-primary)]"
+          >
+            ← Back to Professional Hub
+          </button>
+        )}
         <div className="space-y-1.5">
           <p className="text-xs font-semibold text-[#8CC8FF]">{t('Kaarshud Verification')}</p>
           <h1 className="text-2xl sm:text-3xl font-bold text-[var(--bc-text-primary)]">
@@ -495,6 +510,7 @@ export function ProfessionalDashboardPage({
             <button
               type="submit"
               disabled={submittingApp}
+              aria-busy={submittingApp}
               className="bc-btn-primary px-6 py-2.5 min-h-[44px] rounded-xl disabled:opacity-50 text-sm font-semibold cursor-pointer"
             >
               {submittingApp ? 'Submitting...' : 'Submit Application'}
@@ -523,8 +539,8 @@ export function ProfessionalDashboardPage({
       : nextLevel === 4
       ? thresholds.level4
       : Infinity;
-  // Prefer the persisted counters, but use the freshly loaded workspace data
-  // as a fallback while Firestore triggers/cache propagation catch up.
+  // Use the persisted counters when available, but include the freshly loaded
+  // workspace records so the dashboard remains accurate while counters sync.
   const completedBookingCount = myBookings.filter((booking) => booking.status === 'completed').length;
   const effectiveCompletedJobs = Math.max(
     professionalProfile.completedJobs || 0,
@@ -899,6 +915,7 @@ export function ProfessionalDashboardPage({
                           type="button"
                           onClick={() => void handleMarkBookingCompleted(booking)}
                           disabled={pendingBookingAction === `complete-${booking.id}`}
+                          aria-busy={pendingBookingAction === `complete-${booking.id}`}
                           className="inline-flex items-center gap-1.5 px-3.5 py-2 min-h-[38px] rounded-xl bg-[#00B96B] hover:bg-[#00B96B]/90 text-white text-xs font-semibold disabled:opacity-50 cursor-pointer"
                         >
                           {pendingBookingAction === `complete-${booking.id}` ? t('Marking complete...') : t('Mark Completed')}

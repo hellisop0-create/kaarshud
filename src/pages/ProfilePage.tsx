@@ -381,6 +381,7 @@ export function ProfilePage() {
           <button
             type="submit"
             disabled={saving}
+            aria-busy={saving}
             className="bc-btn-primary px-5 py-2.5 min-h-[44px] rounded-xl text-sm font-semibold cursor-pointer"
           >
             {saving ? t('Saving...') : t('Save Changes')}

@@ -160,6 +160,7 @@ export function LoginPage() {
           <button
             type="submit"
             disabled={loading}
+            aria-busy={loading}
             className="bc-btn-primary w-full inline-flex items-center justify-center gap-2 px-5 py-3 min-h-[44px] rounded-xl disabled:opacity-50 text-sm font-semibold cursor-pointer"
           >
             <span>

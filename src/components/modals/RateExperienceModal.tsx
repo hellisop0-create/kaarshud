@@ -122,6 +122,7 @@ export function RateExperienceModal({ booking, onClose, onSubmit }: RateExperien
             <button
               type="submit"
               disabled={submitting}
+              aria-busy={submitting}
               className="bc-btn-primary px-5 py-2 min-h-[42px] rounded-xl disabled:opacity-50 text-sm font-semibold cursor-pointer"
             >
               {submitting && <Loader2 className="mr-2 inline h-4 w-4 animate-spin" />}

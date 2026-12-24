@@ -260,6 +260,30 @@
   outline-offset: 3px;
 }
 
+/* Consistent feedback while an async button action is in progress. */
+:where(button, a)[aria-busy='true'] {
+  cursor: wait !important;
+  pointer-events: none;
+  opacity: 0.78;
+}
+
+:where(button, a)[aria-busy='true']::after {
+  content: '';
+  width: 0.85rem;
+  height: 0.85rem;
+  margin-left: 0.5rem;
+  border: 2px solid currentColor;
+  border-right-color: transparent;
+  border-radius: 9999px;
+  display: inline-block;
+  vertical-align: -0.15em;
+  animation: bc-spin 0.7s linear infinite;
+}
+
+@keyframes bc-spin {
+  to { transform: rotate(360deg); }
+}
+
 .bc-surface:focus-within {
   border-color: rgba(77, 163, 255, 0.65);
   box-shadow: 0 0 0 3px rgba(38, 132, 255, 0.08);

@@ -612,6 +612,7 @@ export function AdminDashboardPage() {
                             }).then(loadAll).finally(() => setPendingAction(null));
                           }}
                           disabled={pendingAction === `approve-pro-${pro.id}`}
+                          aria-busy={pendingAction === `approve-pro-${pro.id}`}
                           className="inline-flex items-center gap-1.5 px-3.5 py-2 min-h-[38px] rounded-xl bg-[#00B96B] hover:bg-[#00B96B]/90 text-white text-xs font-semibold cursor-pointer disabled:opacity-60 disabled:cursor-wait"
                         >
                           {pendingAction === `approve-pro-${pro.id}` ? <LoaderCircle className="w-3.5 h-3.5 animate-spin" /> : <Check className="w-3.5 h-3.5" />}
@@ -642,6 +643,7 @@ export function AdminDashboardPage() {
                             }).then(loadAll).finally(() => setPendingAction(null));
                           }}
                           disabled={pendingAction === `suspend-pro-${pro.id}`}
+                          aria-busy={pendingAction === `suspend-pro-${pro.id}`}
                           className="inline-flex items-center gap-1.5 px-3.5 py-2 min-h-[38px] rounded-xl border border-[#EF5350]/40 text-[#EF5350] hover:bg-[#EF5350]/10 text-xs font-semibold cursor-pointer disabled:opacity-60 disabled:cursor-wait"
                         >
                           {pendingAction === `suspend-pro-${pro.id}` ? <LoaderCircle className="w-3.5 h-3.5 animate-spin" /> : <Ban className="w-3.5 h-3.5" />}

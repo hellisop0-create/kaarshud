@@ -37,6 +37,7 @@ export function ExplorePage() {
   const [availableOnly, setAvailableOnly] = useState(false);
   const [sortBy, setSortBy] = useState('rating');
   const [compareList, setCompareList] = useState<ProfessionalProfile[]>([]);
+  const [openingPostJob, setOpeningPostJob] = useState(false);
 
   useEffect(() => {
     setLoading(true);
@@ -124,15 +125,18 @@ export function ExplorePage() {
         <button
           type="button"
           onClick={() => {
+            setOpeningPostJob(true);
             if (!firebaseUser) {
               openLoginRequiredModal({ type: 'navigate', path: '/customer/post-job' });
               return;
             }
             navigate('/customer/post-job');
           }}
+          aria-busy={openingPostJob}
+          disabled={openingPostJob}
           className="bc-btn-primary px-4 py-2 min-h-[40px] rounded-xl text-xs font-semibold whitespace-nowrap shrink-0 cursor-pointer"
         >
-          {t('Post Job')}
+          {openingPostJob ? t('Loading...') : t('Post Job')}
         </button>
       </div>
 
@@ -289,7 +293,7 @@ export function ExplorePage() {
             <ProfessionalCard
               key={pro.id}
               professional={pro}
-              onChat={(p) => {
+              onChat={async (p) => {
                 if (!firebaseUser) {
                   openLoginRequiredModal({
                     type: 'open_chat',
@@ -300,18 +304,15 @@ export function ExplorePage() {
                   });
                   return;
                 }
-                void openChatWithParticipant({
+                const conv = await openChatWithParticipant({
                   customerId: firebaseUser.uid,
                   customerName: userProfile?.fullName || firebaseUser.displayName || 'Customer',
                   customerPhoto: userProfile?.photoUrl || firebaseUser.photoURL || '',
                   professionalId: p.userId,
                   professionalName: p.fullName,
                   professionalPhoto: p.photoUrl || '',
-                }).then((conv) => {
-                  if (conv && window.innerWidth < 768) {
-                    navigate('/chats');
-                  }
                 });
+                if (conv && window.innerWidth < 768) navigate('/chats');
               }}
             />
           ))}

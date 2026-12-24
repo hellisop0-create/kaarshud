@@ -27,7 +27,18 @@ export async function getProfessionalProfile(profId: string): Promise<Profession
   try {
     const snap = await getDoc(doc(db, 'professionals', profId));
     if (!snap.exists()) return null;
-    return { id: snap.id, ...(snap.data() as Omit<ProfessionalProfile, 'id'>) };
+    const profile = { id: snap.id, ...(snap.data() as Omit<ProfessionalProfile, 'id'>) };
+    // Keep the direct public profile in sync with the live counters used by Explore cards.
+    const [reports, reviews, bookings] = await Promise.all([
+      getDocs(query(collection(db, 'workCompletionReports'), where('professionalId', '==', profile.userId), limit(100))),
+      getDocs(query(collection(db, 'reviews'), where('professionalId', '==', profile.userId), where('status', '==', 'approved'), limit(100))),
+      getDocs(query(collection(db, 'bookings'), where('professionalId', '==', profile.userId), where('status', '==', 'completed'), limit(100))),
+    ]);
+    return {
+      ...profile,
+      completedJobs: Math.max(profile.completedJobs || 0, reports.size + bookings.size),
+      satisfiedClients: Math.max(profile.satisfiedClients || 0, reports.size, reviews.size),
+    };
   } catch (error) {
     handleFirestoreError(error, OperationType.GET, path);
   }
@@ -54,21 +65,17 @@ export async function listApprovedProfessionals(options?: {
       id: d.id,
       ...(d.data() as Omit<ProfessionalProfile, 'id'>),
     }));
-    // Completion reports are the source of truth for chat-based hires. Merge
-    // them into public cards so counters do not stay at their onboarding 0.
     return await Promise.all(profiles.map(async (profile) => {
       try {
-        const reports = await getDocs(query(
-          collection(db, 'workCompletionReports'),
-          where('professionalId', '==', profile.userId),
-          limit(100)
-        ));
-        const completed = reports.size;
-        const satisfied = reports.docs.filter((report) => Number(report.data().rating) >= 4).length;
+        const [reports, reviews, bookings] = await Promise.all([
+          getDocs(query(collection(db, 'workCompletionReports'), where('professionalId', '==', profile.userId), limit(100))),
+          getDocs(query(collection(db, 'reviews'), where('professionalId', '==', profile.userId), where('status', '==', 'approved'), limit(100))),
+          getDocs(query(collection(db, 'bookings'), where('professionalId', '==', profile.userId), where('status', '==', 'completed'), limit(100))),
+        ]);
         return {
           ...profile,
-          completedJobs: Math.max(profile.completedJobs || 0, completed),
-          satisfiedClients: Math.max(profile.satisfiedClients || 0, satisfied),
+          completedJobs: Math.max(profile.completedJobs || 0, reports.size + bookings.size),
+          satisfiedClients: Math.max(profile.satisfiedClients || 0, reports.size, reviews.size),
         };
       } catch {
         return profile;

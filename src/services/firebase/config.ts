@@ -1,6 +1,6 @@
 import { initializeApp, getApps, FirebaseApp } from 'firebase/app';
 import { getAuth, GoogleAuthProvider, Auth } from 'firebase/auth';
-import { getFirestore, Firestore, doc, getDocFromServer } from 'firebase/firestore';
+import { initializeFirestore, Firestore, doc, getDocFromServer } from 'firebase/firestore';
 import { getStorage, FirebaseStorage } from 'firebase/storage';
 import { getMessaging, isSupported, Messaging } from 'firebase/messaging';
 import appletConfig from '../../../firebase-applet-config.json';
@@ -27,7 +27,13 @@ export const googleProvider = new GoogleAuthProvider();
 googleProvider.setCustomParameters({ prompt: 'select_account' });
 
 // CRITICAL: Pass firestoreDatabaseId explicitly for Enterprise Firestore instance
-export const db: Firestore = getFirestore(app, firebaseConfig.firestoreDatabaseId);
+// Long polling avoids intermittent browser QUIC/WebChannel failures on some
+// networks while preserving Firestore realtime listeners.
+export const db: Firestore = initializeFirestore(
+  app,
+  { experimentalForceLongPolling: true },
+  firebaseConfig.firestoreDatabaseId
+);
 export const storage: FirebaseStorage = getStorage(app);
 
 export async function getMessagingIfSupported(): Promise<Messaging | null> {

@@ -145,6 +145,7 @@ export function SubmitQuoteModal({ job, onClose, onSubmit }: SubmitQuoteModalPro
             <button
               type="submit"
               disabled={submitting}
+              aria-busy={submitting}
               className="bc-btn-primary px-5 py-2 min-h-[42px] rounded-xl disabled:opacity-50 text-sm font-semibold cursor-pointer"
             >
               {submitting ? t('Sending...') : t('Send Quote')}

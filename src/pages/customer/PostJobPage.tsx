@@ -445,6 +445,7 @@ export function PostJobPage() {
           <button
             type="submit"
             disabled={submitting}
+            aria-busy={submitting}
             className="bc-btn-primary px-6 py-2.5 min-h-[44px] rounded-xl disabled:opacity-50 text-sm font-semibold whitespace-nowrap shrink-0 cursor-pointer"
           >
             {submitting ? t('Publishing...') : t('Publish Job Request')}

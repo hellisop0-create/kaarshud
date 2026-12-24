@@ -1,4 +1,4 @@
-import React from 'react';
+import React, { useState } from 'react';
 import { Link } from 'react-router-dom';
 import { Star, MapPin, MessageSquare } from 'lucide-react';
 import { ProfessionalProfile } from '../../types/marketplace';
@@ -8,7 +8,7 @@ import { useLocale } from '../../context/LocaleContext';
 
 interface ProfessionalCardProps {
   professional: ProfessionalProfile;
-  onChat?: (pro: ProfessionalProfile) => void;
+  onChat?: (pro: ProfessionalProfile) => void | Promise<void>;
   compareSelected?: boolean;
   onToggleCompare?: (pro: ProfessionalProfile) => void;
 }
@@ -20,6 +20,8 @@ export function ProfessionalCard({
   onToggleCompare,
 }: ProfessionalCardProps) {
   const { t } = useLocale();
+  const [openingProfile, setOpeningProfile] = useState(false);
+  const [openingChat, setOpeningChat] = useState(false);
   return (
     <article className="bc-surface rounded-xl p-4 sm:p-5 flex flex-col justify-between gap-4 hover:border-[#4D4F55] transition-colors">
       <div className="space-y-3.5">
@@ -72,18 +74,32 @@ export function ProfessionalCard({
         <div className="flex items-center gap-2">
           <Link
             to={`/professionals/${professional.id}`}
+            onClick={() => setOpeningProfile(true)}
+            aria-busy={openingProfile}
+            aria-label={openingProfile ? t('Loading...') : t('View Profile')}
             className="bc-btn-primary inline-flex items-center justify-center px-3.5 py-2 min-h-[40px] rounded-xl text-xs font-semibold whitespace-nowrap shrink-0"
           >
-            {t('View Profile')}
+            {openingProfile ? t('Loading...') : t('View Profile')}
           </Link>
           {onChat && (
             <button
               type="button"
-              onClick={() => onChat(professional)}
+              onClick={async () => {
+                if (openingChat) return;
+                setOpeningChat(true);
+                try {
+                  await onChat(professional);
+                } finally {
+                  setOpeningChat(false);
+                }
+              }}
+              aria-busy={openingChat}
+              data-persist-loading={openingChat ? 'true' : undefined}
+              disabled={openingChat}
               className="bc-btn-secondary inline-flex items-center gap-1.5 px-3 py-2 min-h-[40px] rounded-xl text-xs font-medium whitespace-nowrap shrink-0 cursor-pointer"
             >
               <MessageSquare className="w-3.5 h-3.5 text-[#4DA3FF]" />
-              <span>{t('Chat')}</span>
+              <span>{openingChat ? t('Loading...') : t('Chat')}</span>
             </button>
           )}
         </div>
