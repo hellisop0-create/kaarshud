@@ -68,6 +68,7 @@ interface MarketplaceContextValue {
   categories: ServiceCategory[];
   settings: PlatformSettings;
   conversations: Conversation[];
+  conversationsReady: boolean;
   notifications: NotificationItem[];
   unreadMessagesCount: number;
   unreadNotificationsCount: number;
@@ -103,6 +104,7 @@ export function MarketplaceProvider({ children }: { children: React.ReactNode })
   const [categories, setCategories] = useState<ServiceCategory[]>(DEFAULT_SERVICE_CATEGORIES);
   const [settings, setSettings] = useState<PlatformSettings>(DEFAULT_PLATFORM_SETTINGS);
   const [conversations, setConversations] = useState<Conversation[]>([]);
+  const [conversationsReady, setConversationsReady] = useState(false);
   const [notifications, setNotifications] = useState<NotificationItem[]>([]);
   const [openChatWindows, setOpenChatWindows] = useState<FloatingChatWindowState[]>([]);
   const [activeMobileConversationId, setActiveMobileConversationId] = useState<string | null>(null);
@@ -127,13 +129,17 @@ export function MarketplaceProvider({ children }: { children: React.ReactNode })
   useEffect(() => {
     if (!authReady || !firebaseUser?.uid) {
       setConversations([]);
+      setConversationsReady(false);
       setNotifications([]);
       setOpenChatWindows([]);
       setActiveMobileConversationId(null);
       return;
     }
 
-    const unsubConvs = subscribeUserConversations(firebaseUser.uid, setConversations);
+    const unsubConvs = subscribeUserConversations(firebaseUser.uid, (items) => {
+      setConversations(items);
+      setConversationsReady(true);
+    });
     const unsubNotifs = subscribeNotifications(firebaseUser.uid, setNotifications);
     return () => {
       unsubConvs();
@@ -258,6 +264,7 @@ export function MarketplaceProvider({ children }: { children: React.ReactNode })
         categories,
         settings,
         conversations,
+        conversationsReady,
         notifications,
         unreadMessagesCount,
         unreadNotificationsCount,

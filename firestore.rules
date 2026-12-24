@@ -244,7 +244,7 @@ service cloud.firestore {
       data.keys().hasOnly([
         'participantIds', 'customerId', 'customerName', 'customerPhoto',
         'professionalId', 'professionalName', 'professionalPhoto',
-        'jobId', 'lastMessage', 'lastMessageAt', 'unreadBy',
+        'jobId', 'jobTitle', 'status', 'lastMessage', 'lastMessageAt', 'unreadBy', 'presence',
         'createdAt', 'updatedAt'
       ]) &&
       data.participantIds is list && data.participantIds.size() == 2 &&
@@ -256,9 +256,12 @@ service cloud.firestore {
       isBoundedString(data.professionalName, 2, 100) &&
       (!('professionalPhoto' in data) || isBoundedString(data.professionalPhoto, 0, 1000)) &&
       (!('jobId' in data) || isBoundedString(data.jobId, 0, 128)) &&
+      (!('jobTitle' in data) || isBoundedString(data.jobTitle, 0, 140)) &&
+      (!('status' in data) || data.status in ['active', 'closed']) &&
       isBoundedString(data.lastMessage, 0, 500) &&
       data.lastMessageAt is timestamp &&
       (!('unreadBy' in data) || data.unreadBy is map) &&
+      (!('presence' in data) || data.presence is map) &&
       data.createdAt is timestamp &&
       data.updatedAt is timestamp;
     }
@@ -271,7 +274,7 @@ service cloud.firestore {
       data.keys().hasOnly([
         'conversationId', 'senderId', 'senderName', 'text', 'imageUrl',
         'jobId',
-        'readBy', 'createdAt', 'type', 'offerAmount', 'offerCurrency',
+        'readBy', 'seenBy', 'createdAt', 'type', 'offerAmount', 'offerCurrency',
         'offerStatus', 'offerCustomerName', 'offerProfessionalName', 'respondedAt',
         'hireDetails', 'hireDateTime', 'paymentStatus'
       ]) &&
@@ -282,6 +285,7 @@ service cloud.firestore {
       (!('text' in data) || isBoundedString(data.text, 0, 2000)) &&
       (!('imageUrl' in data) || isBoundedString(data.imageUrl, 0, 1000)) &&
       isBoundedStringList(data.readBy, 5) &&
+      (!('seenBy' in data) || isBoundedStringList(data.seenBy, 5)) &&
       (!('type' in data) || data.type in ['offer', 'hire_request', 'system']) &&
       (!('offerAmount' in data) || (
         data.offerAmount is number &&
@@ -799,7 +803,7 @@ service cloud.firestore {
           incoming().senderId == existing().senderId &&
           (isConversationParticipant() || isAdmin()) &&
           incoming().diff(existing()).affectedKeys().hasOnly([
-            'offerStatus', 'respondedAt', 'readBy'
+            'offerStatus', 'respondedAt', 'readBy', 'seenBy'
           ]);
 
         allow delete: if isAdmin();

@@ -1,11 +1,13 @@
 import React, { useEffect, useRef, useState } from 'react';
-import { Send, Image as ImageIcon, CheckCheck, ArrowLeft, Loader2, Handshake, Check, X, ArrowDown } from 'lucide-react';
-import { ChatMessage, Conversation } from '../../types/marketplace';
+import { useNavigate } from 'react-router-dom';
+import { Send, Image as ImageIcon, CheckCheck, ArrowLeft, Loader2, Handshake, Check, X, ArrowDown, Briefcase } from 'lucide-react';
+import { ChatMessage, Conversation, FirestoreTimestampLike } from '../../types/marketplace';
 import {
   markConversationRead,
   respondToDealOffer,
   sendChatMessage,
   subscribeConversationMessages,
+  updateConversationPresence,
 } from '../../services/chat/chatService';
 import { uploadFileToStorage } from '../../services/firebase/storage';
 import { useAuth } from '../../context/AuthContext';
@@ -14,6 +16,7 @@ import { formatCurrency, formatRelativeTime } from '../../utils/formatters';
 import { ResilientImage } from '../common/ResilientImage';
 import { CustomSelect } from '../common/CustomSelect';
 import { listCompletionReportsForCustomer, reportWorkCompleted, updateWorkCompletionRating } from '../../services/completionService';
+import { getJobRequest, getJobStatus } from '../../services/jobs/jobService';
 
 interface ChatWindowContentProps {
   conversation: Conversation;
@@ -27,6 +30,7 @@ export function ChatWindowContent({
   compact = false,
 }: ChatWindowContentProps) {
   const { firebaseUser, userProfile } = useAuth();
+  const navigate = useNavigate();
   const { t } = useLocale();
   const [messages, setMessages] = useState<ChatMessage[]>([]);
   const [text, setText] = useState('');
@@ -42,6 +46,9 @@ export function ChatWindowContent({
   const [completionReportId, setCompletionReportId] = useState('');
   const [completionSubmitting, setCompletionSubmitting] = useState(false);
   const [completionReportsLoaded, setCompletionReportsLoaded] = useState(false);
+  const [jobIsActive, setJobIsActive] = useState(() => conversation.status !== 'closed');
+  const [jobStatusResolved, setJobStatusResolved] = useState(() => !conversation.jobId || conversation.status === 'closed');
+  const [resolvedJobTitle, setResolvedJobTitle] = useState(conversation.jobTitle || '');
   const [customerCompletionReports, setCustomerCompletionReports] = useState<Array<{ id: string; requestId: string; conversationId: string; rating?: number; scheduledTime: string }>>([]);
   const [offerAmount, setOfferAmount] = useState('');
   const [counterOfferAmount, setCounterOfferAmount] = useState('');
@@ -59,11 +66,39 @@ export function ChatWindowContent({
   const isCustomer = conversation.customerId === uid;
   const peerName = isCustomer ? conversation.professionalName : conversation.customerName;
   const peerPhoto = isCustomer ? conversation.professionalPhoto : conversation.customerPhoto;
+  const peerId = isCustomer ? conversation.professionalId : conversation.customerId;
+  const peerLastSeen = conversation.presence?.[peerId];
+  const peerLastSeenMs = peerLastSeen && typeof peerLastSeen === 'object' && 'toMillis' in peerLastSeen
+    ? (peerLastSeen as FirestoreTimestampLike & { toMillis?: () => number; seconds: number }).toMillis?.() || (peerLastSeen as { seconds: number }).seconds * 1000
+    : peerLastSeen instanceof Date ? peerLastSeen.getTime() : 0;
+  const peerOnline = peerLastSeenMs > Date.now() - 30_000;
+  const chatIsClosed = Boolean(conversation.status === 'closed' || (conversation.jobId && !jobIsActive));
+  const canMakeDeal = isCustomer && jobStatusResolved && !chatIsClosed;
   const currentHireDayLabel = new Date(`${hireDay}T12:00:00`).toLocaleDateString(undefined, { weekday: 'long', day: 'numeric' });
   const todayKey = (() => { const today = new Date(); return [today.getFullYear(), String(today.getMonth() + 1).padStart(2, '0'), String(today.getDate()).padStart(2, '0')].join('-'); })();
   const acceptedHireMessage = [...messages].reverse().find((message) => message.type === 'hire_request' && message.offerStatus === 'accepted' && message.hireDateTime?.slice(0, 10) === todayKey);
   const completionPromptKey = acceptedHireMessage ? `bluecollor_completion_prompt_${conversation.id}_${acceptedHireMessage.id}` : '';
   const completionSnoozeKey = acceptedHireMessage ? `bluecollor_completion_snooze_${conversation.id}_${acceptedHireMessage.id}` : '';
+
+  useEffect(() => {
+    setResolvedJobTitle(conversation.jobTitle || '');
+    if (!conversation.jobId || conversation.jobTitle) return;
+    void getJobRequest(conversation.jobId).then((job) => setResolvedJobTitle(job?.title || ''));
+  }, [conversation.jobId, conversation.jobTitle]);
+
+  useEffect(() => {
+    let cancelled = false;
+    setJobIsActive(conversation.status !== 'closed');
+    setJobStatusResolved(!conversation.jobId || conversation.status === 'closed');
+    if (conversation.status === 'closed') return () => { cancelled = true; };
+    void getJobStatus(conversation.jobId).then((status) => {
+      if (!cancelled && conversation.jobId) {
+        setJobIsActive(Boolean(status && ['open', 'quoted', 'booked'].includes(status)));
+        setJobStatusResolved(true);
+      }
+    });
+    return () => { cancelled = true; };
+  }, [conversation.jobId]);
 
   useEffect(() => {
     setShowCompletionPrompt(false);
@@ -124,18 +159,29 @@ export function ChatWindowContent({
 
   useEffect(() => {
     if (!uid) return;
+    void updateConversationPresence(conversation.id, uid);
+    const presenceTimer = window.setInterval(() => void updateConversationPresence(conversation.id, uid), 15_000);
     const unsub = subscribeConversationMessages(conversation.id, (msgs) => {
-      setMessages(msgs);
-      void markConversationRead(conversation.id, uid);
+      // Update the local receipt immediately; Firestore then persists it in the background.
+      setMessages(msgs.map((message) => message.senderId !== uid
+        ? { ...message, seenBy: Array.from(new Set([...(message.seenBy || []), uid])) }
+        : message));
+      void markConversationRead(conversation.id, uid, msgs.filter((message) => message.senderId !== uid).map((message) => message.id));
     });
-    return unsub;
+    return () => {
+      window.clearInterval(presenceTimer);
+      unsub();
+    };
   }, [conversation.id, uid]);
 
   useEffect(() => {
-    const frame = window.requestAnimationFrame(() => {
-      bottomRef.current?.scrollIntoView({ behavior: 'smooth', block: 'end' });
-    });
-    return () => window.cancelAnimationFrame(frame);
+    const scrollToLatest = () => bottomRef.current?.scrollIntoView({ behavior: 'auto', block: 'end' });
+    const frame = window.requestAnimationFrame(scrollToLatest);
+    const timer = window.setTimeout(scrollToLatest, 80);
+    return () => {
+      window.cancelAnimationFrame(frame);
+      window.clearTimeout(timer);
+    };
   }, [conversation.id, messages.length]);
 
   const handleSend = async (e: React.FormEvent) => {
@@ -245,14 +291,35 @@ export function ChatWindowContent({
             <ArrowLeft className="w-5 h-5" />
           </button>
         )}
-        <div className="w-10 h-10 rounded-full overflow-hidden shrink-0 border border-[var(--bc-border)]">
-          <ResilientImage src={peerPhoto} alt={peerName} fallbackLabel={peerName.slice(0, 2)} />
-        </div>
-        <div className="min-w-0 flex-1">
-          <p className="text-sm font-semibold text-[var(--bc-text-primary)] truncate">{peerName}</p>
-          <p className="text-[11px] text-[var(--bc-text-secondary)] truncate">
-            {isCustomer ? t('Service Professional') : t('Customer')}
-          </p>
+        <div
+          onClick={() => {
+            if (isCustomer) navigate(`/professionals/${conversation.professionalId}`, { state: { from: '/chats' } });
+          }}
+          role={isCustomer ? 'button' : undefined}
+          tabIndex={isCustomer ? 0 : undefined}
+          onKeyDown={(event) => {
+            if (isCustomer && (event.key === 'Enter' || event.key === ' ')) {
+              event.preventDefault();
+              navigate(`/professionals/${conversation.professionalId}`, { state: { from: '/chats' } });
+            }
+          }}
+          aria-label={isCustomer ? `View ${peerName}'s profile` : peerName}
+          className={`flex min-w-0 flex-1 items-center gap-3 text-left ${isCustomer ? 'cursor-pointer' : 'cursor-default'}`}
+        >
+          <div className="w-10 h-10 rounded-full overflow-hidden shrink-0 border border-[var(--bc-border)]">
+            <ResilientImage src={peerPhoto} alt={peerName} fallbackLabel={peerName.slice(0, 2)} />
+          </div>
+          <div className="min-w-0 flex-1">
+            <p className="text-sm font-semibold text-[var(--bc-text-primary)] truncate">{peerName}</p>
+            <p className="text-[11px] text-[var(--bc-text-secondary)] truncate">
+              {isCustomer ? t('Service Professional') : t('Customer')}
+            </p>
+            {resolvedJobTitle && (
+              <button type="button" onClick={(event) => { event.stopPropagation(); if (conversation.jobId) navigate(`/jobs/${conversation.jobId}`, { state: { returnConversationId: conversation.id } }); }} className="mt-1 inline-flex max-w-full items-center gap-1 text-[11px] font-semibold text-[#4DA3FF] truncate">
+                <Briefcase className="h-3 w-3 shrink-0" /> {peerName} &gt; {resolvedJobTitle}
+              </button>
+            )}
+          </div>
         </div>
       </div>
 
@@ -346,7 +413,13 @@ export function ChatWindowContent({
                 </div>
                 <div className="flex items-center gap-1 mt-1 text-[11px] text-[var(--bc-text-secondary)]">
                   <span>{formatRelativeTime(msg.createdAt)}</span>
-                  {mine && <CheckCheck className="w-3.5 h-3.5 text-[#4DA3FF]" />}
+                  {mine && (
+                    peerId !== uid && msg.seenBy?.includes(peerId)
+                      ? <CheckCheck aria-label="Seen" className="w-3.5 h-3.5 text-[#2684FF]" />
+                      : peerOnline
+                      ? <CheckCheck aria-label="Delivered" className="w-3.5 h-3.5 text-[var(--bc-text-secondary)]" />
+                      : <Check aria-label="Sent" className="w-3.5 h-3.5 text-[var(--bc-text-secondary)]" />
+                  )}
                 </div>
               </div>
             );
@@ -361,7 +434,7 @@ export function ChatWindowContent({
         </div>
       )}
 
-      {isCustomer && showHireHint && !showHireForm && (
+      {canMakeDeal && showHireHint && !showHireForm && (
         <div className="pointer-events-auto absolute bottom-[5.2rem] left-3 z-10 w-80 max-w-[calc(100%-1.5rem)] rounded-2xl border-2 border-[#2684FF]/50 bg-[var(--bc-bg-secondary)] px-5 py-4 text-base font-bold text-[var(--bc-text-primary)] shadow-2xl">
           <button type="button" onClick={() => setShowHireHint(false)} aria-label="Close safety reminder" className="absolute right-2 top-2 rounded-lg p-1 text-[var(--bc-text-secondary)] hover:bg-[var(--bc-bg-elevated)] hover:text-[var(--bc-text-primary)]"><X className="h-4 w-4" /></button>
           <p className="pr-5">Never deal with a worker without letting us know.</p>
@@ -370,12 +443,12 @@ export function ChatWindowContent({
         </div>
       )}
 
-      {isCustomer && acceptedHireMessage && showCompletionPrompt && (
+      {canMakeDeal && isCustomer && acceptedHireMessage && showCompletionPrompt && (
         <div onClick={() => setCompletionSubmitting(true)} className="absolute bottom-[5.2rem] left-3 right-3 z-20 rounded-2xl border-2 border-[#00B96B]/50 bg-[var(--bc-bg-secondary)] px-5 py-4 shadow-2xl">
           <p className="text-base font-bold text-[var(--bc-text-primary)]">Let us know when your work is done.</p>
           {completionSubmitting && <p className="mt-1 inline-flex items-center gap-1.5 text-xs font-semibold text-[#00B96B]"><Loader2 className="h-3.5 w-3.5 animate-spin" /> Saving your response...</p>}
           <div className="mt-3 flex flex-wrap gap-2">
-            <button type="button" onClick={async () => { if (acceptedHireMessage) { const reportId = await reportWorkCompleted({ conversationId: conversation.id, requestId: acceptedHireMessage.id, customerId: conversation.customerId, customerName: conversation.customerName, professionalId: conversation.professionalId, professionalName: conversation.professionalName, workDetails: acceptedHireMessage.hireDetails || '', amount: acceptedHireMessage.offerAmount || 0, scheduledTime: acceptedHireMessage.hireDateTime || '', rating: 0 }); setCompletionReportId(reportId); setCompletionHireToRate(acceptedHireMessage); } if (completionPromptKey) sessionStorage.setItem(completionPromptKey, 'shown'); setShowCompletionPrompt(false); setShowRatingPrompt(true); }} className="rounded-xl bg-[#00B96B] px-3 py-2 text-xs font-semibold text-white">Yes, my work is done</button>
+            <button type="button" onClick={async () => { if (acceptedHireMessage) { const reportId = await reportWorkCompleted({ conversationId: conversation.id, requestId: acceptedHireMessage.id, jobId: conversation.jobId, customerId: conversation.customerId, customerName: conversation.customerName, professionalId: conversation.professionalId, professionalName: conversation.professionalName, workDetails: acceptedHireMessage.hireDetails || '', amount: acceptedHireMessage.offerAmount || 0, scheduledTime: acceptedHireMessage.hireDateTime || '', rating: 0 }); setCompletionReportId(reportId); setCompletionHireToRate(acceptedHireMessage); } if (completionPromptKey) sessionStorage.setItem(completionPromptKey, 'shown'); setShowCompletionPrompt(false); setShowRatingPrompt(true); }} className="rounded-xl bg-[#00B96B] px-3 py-2 text-xs font-semibold text-white">Yes, my work is done</button>
             <button type="button" onClick={() => { if (completionSnoozeKey) sessionStorage.setItem(completionSnoozeKey, String(Date.now() + 5 * 60 * 1000)); setShowCompletionPrompt(false); }} className="rounded-xl border border-[var(--bc-border)] px-3 py-2 text-xs font-semibold text-[var(--bc-text-secondary)]">No, it’s not done</button>
           </div>
         </div>
@@ -391,7 +464,7 @@ export function ChatWindowContent({
       )}
 
       {/* Composer */}
-      {showHireForm && (
+      {canMakeDeal && showHireForm && (
         <form onSubmit={handleHireSubmit} className="absolute bottom-[4.5rem] left-0 right-0 z-20 max-h-[70%] space-y-2 overflow-y-auto border-t border-[var(--bc-border)] bg-[var(--bc-bg-secondary)] px-3 py-3 shadow-2xl">
           <p className="text-xs font-semibold text-[var(--bc-text-primary)]">Hire this worker</p>
           <textarea required value={hireDetails} onChange={(e) => setHireDetails(e.target.value)} placeholder="Describe the work" className="bc-input min-h-20 w-full" />
@@ -418,7 +491,7 @@ export function ChatWindowContent({
           </button>
         </form>
       )}
-      <form
+      {!chatIsClosed && jobStatusResolved ? (<form
         onSubmit={handleSend}
         className="flex items-center gap-2 px-3 py-2.5 border-t border-[var(--bc-border)] bg-[var(--bc-bg-secondary)] shrink-0 safe-bottom"
       >
@@ -432,7 +505,7 @@ export function ChatWindowContent({
         <button
           type="button"
           onClick={() => fileRef.current?.click()}
-          disabled={uploadingImage}
+          disabled={uploadingImage || chatIsClosed}
           aria-label={t('Attach image')}
           className="min-w-[44px] min-h-[44px] rounded-xl text-[var(--bc-text-secondary)] hover:text-[#4DA3FF] hover:bg-[var(--bc-bg-elevated)] transition-colors cursor-pointer shrink-0 flex items-center justify-center"
         >
@@ -442,25 +515,31 @@ export function ChatWindowContent({
             <ImageIcon className="w-4 h-4" />
           )}
         </button>
-        {isCustomer && (
+        {canMakeDeal && (
           <button type="button" onClick={() => { setShowHireForm((open) => !open); setShowHireHint(false); }} aria-label="Hire worker" title="Hire worker" className={`min-w-[44px] min-h-[44px] rounded-xl transition-colors cursor-pointer shrink-0 flex items-center justify-center ${showHireForm ? 'text-[#00B96B] bg-[var(--bc-bg-elevated)]' : 'text-[var(--bc-text-secondary)] hover:text-[#00B96B] hover:bg-[var(--bc-bg-elevated)]'}`}><Handshake className="w-5 h-5" /></button>
         )}
         <input
           type="text"
           value={text}
           onChange={(e) => setText(e.target.value)}
+          disabled={chatIsClosed}
           placeholder={t('Write a message...')}
           className="bc-input flex-1 min-w-0"
         />
         <button
           type="submit"
-          disabled={sending || !text.trim()}
+          disabled={sending || chatIsClosed || !text.trim()}
           aria-label={t('Send message')}
           className="bc-btn-primary inline-flex items-center justify-center w-11 h-11 rounded-xl disabled:opacity-45 cursor-pointer shrink-0"
         >
           <Send className="w-4 h-4" />
         </button>
-      </form>
+      </form>) : (
+        <div className="border-t border-[var(--bc-border)] bg-[var(--bc-bg-secondary)] px-4 py-3 text-center safe-bottom">
+          <p className="text-xs font-semibold text-[var(--bc-text-primary)]">{jobStatusResolved ? 'This job is completed' : 'Checking job status...'}</p>
+          {jobStatusResolved && <p className="mt-0.5 text-[11px] text-[var(--bc-text-secondary)]">This conversation is closed. Start a new job to contact each other again.</p>}
+        </div>
+      )}
     </div>
   );
 }

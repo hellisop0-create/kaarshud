@@ -28,6 +28,7 @@ interface JobFeedCardProps {
   chatLoading?: boolean;
   isOwnJob?: boolean;
   actionHint?: string;
+  hideExpandControl?: boolean;
 }
 
 export function JobFeedCard({
@@ -40,6 +41,7 @@ export function JobFeedCard({
   chatLoading = false,
   isOwnJob = false,
   actionHint,
+  hideExpandControl = false,
 }: JobFeedCardProps) {
   const { t } = useLocale();
   const cardRef = useRef<HTMLElement>(null);
@@ -151,7 +153,7 @@ export function JobFeedCard({
         </div>
 
         {/* Short Job Description (collapsed) */}
-        {!expanded && (
+        {!expanded && !hideExpandControl && (
           <p className="text-sm text-[var(--bc-text-secondary)] line-clamp-2 leading-relaxed">
             {job.description}
           </p>
@@ -281,7 +283,7 @@ export function JobFeedCard({
 
                 </div>
 
-                <button
+                {!hideExpandControl && <button
                   type="button"
                   onClick={onToggleExpand}
                   aria-expanded={true}
@@ -289,7 +291,7 @@ export function JobFeedCard({
                 >
                   <span>{t('Show Less')}</span>
                   <ChevronUp className="w-3.5 h-3.5" />
-                </button>
+                </button>}
               </div>
             </div>
           </motion.div>

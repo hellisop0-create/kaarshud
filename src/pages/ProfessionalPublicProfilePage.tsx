@@ -1,5 +1,5 @@
 import React, { useEffect, useState } from 'react';
-import { useParams, useNavigate, Link } from 'react-router-dom';
+import { useParams, useNavigate, Link, useLocation } from 'react-router-dom';
 import {
   ArrowLeft,
   Star,
@@ -28,6 +28,9 @@ export function ProfessionalPublicProfilePage() {
   const { firebaseUser, userProfile, isAdmin } = useAuth();
   const { openChatWithParticipant, openLoginRequiredModal } = useMarketplace();
   const navigate = useNavigate();
+  const location = useLocation();
+  const backPath = (location.state as { from?: string } | null)?.from || '/explore';
+  const openedFromChat = backPath === '/chats';
 
   const [pro, setPro] = useState<ProfessionalProfile | null>(null);
   const [reviews, setReviews] = useState<Review[]>([]);
@@ -91,11 +94,11 @@ export function ProfessionalPublicProfilePage() {
   return (
     <div className="max-w-[1000px] mx-auto px-4 sm:px-6 py-8 space-y-8">
       <Link
-        to="/explore"
+        to={backPath}
         className="inline-flex items-center gap-1.5 text-sm text-[var(--bc-text-secondary)] hover:text-[var(--bc-text-primary)] transition-colors"
       >
         <ArrowLeft className="w-4 h-4" />
-        <span>{t('Back to Explore')}</span>
+        <span>{t('Back to Chat')}</span>
       </Link>
 
       {/* Profile Header */}
@@ -137,7 +140,7 @@ export function ProfessionalPublicProfilePage() {
             </div>
           </div>
 
-          <div className="flex flex-wrap items-center gap-3">
+          {!openedFromChat && <div className="flex flex-wrap items-center gap-3">
             <button
               type="button"
               onClick={() => {
@@ -169,7 +172,7 @@ export function ProfessionalPublicProfilePage() {
               <MessageSquare className="w-4 h-4" />
               <span>{t('Message')} {pro.fullName.split(' ')[0]}</span>
             </button>
-          </div>
+          </div>}
         </div>
 
         {/* Key Stats */}

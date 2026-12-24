@@ -28,6 +28,9 @@ const ApplyProPage = lazy(() =>
 const ExplorePage = lazy(() =>
   import('./pages/ExplorePage').then((m) => ({ default: m.ExplorePage }))
 );
+const JobViewPage = lazy(() =>
+  import('./pages/JobViewPage').then((m) => ({ default: m.JobViewPage }))
+);
 const ProfessionalPublicProfilePage = lazy(() =>
   import('./pages/ProfessionalPublicProfilePage').then((m) => ({
     default: m.ProfessionalPublicProfilePage,
@@ -99,6 +102,9 @@ function GlobalClickFeedback() {
       const target = event.target as HTMLElement | null;
       const control = target?.closest<HTMLElement>('button, a[role="button"], [data-loading-button="true"]');
       if (!control || control.hasAttribute('disabled') || control.getAttribute('aria-busy') === 'true') return;
+      // Dropdown triggers/options are controls for choosing a value, not action
+      // buttons. They must open/select immediately without the global loader.
+      if (control.closest('.bc-dropdown') || control.getAttribute('role') === 'option') return;
 
       control.setAttribute('aria-busy', 'true');
       const isNavigation = control.matches('a[href]');
@@ -144,6 +150,7 @@ export default function App() {
                     <Route path="/apply-pro" element={<ApplyProPage />} />
                     <Route path="/auth" element={<AuthPage />} />
                     <Route path="/explore" element={<ExplorePage />} />
+                    <Route path="/jobs/:jobId" element={<ProtectedRoute><JobViewPage /></ProtectedRoute>} />
                     <Route
                       path="/professionals/:profId"
                       element={<ProfessionalPublicProfilePage />}

@@ -159,9 +159,12 @@ export interface Conversation {
   professionalName: string;
   professionalPhoto?: string;
   jobId?: string;
+  jobTitle?: string;
+  status?: 'active' | 'closed';
   lastMessage: string;
   lastMessageAt?: FirestoreTimestampLike | Date | null;
   unreadBy?: Record<string, number>;
+  presence?: Record<string, FirestoreTimestampLike | Date | null>;
   createdAt?: FirestoreTimestampLike | Date | null;
   updatedAt?: FirestoreTimestampLike | Date | null;
 }
@@ -185,6 +188,7 @@ export interface ChatMessage {
   paymentStatus?: 'coming_soon' | 'unpaid' | 'paid';
   respondedAt?: FirestoreTimestampLike | Date | null;
   readBy: string[];
+  seenBy?: string[];
   createdAt?: FirestoreTimestampLike | Date | null;
 }
 
@@ -202,6 +206,7 @@ export interface NotificationItem {
 export interface WorkCompletionReport {
   id: string;
   conversationId: string;
+  jobId?: string;
   requestId: string;
   customerId: string;
   customerName: string;

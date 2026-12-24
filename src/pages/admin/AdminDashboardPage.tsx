@@ -65,6 +65,7 @@ type AdminTab =
   | 'deals'
   | 'workdone'
   | 'closeddeals'
+  | 'completedjobs'
   | 'earnings'
   | 'settings'
   | 'logs';
@@ -185,7 +186,7 @@ export function AdminDashboardPage() {
   useEffect(() => {
     const paramTab = searchParams.get('tab') as AdminTab;
     if (
-      ['overview', 'professionals', 'promotions', 'customers', 'marketplace', 'deals', 'workdone', 'closeddeals', 'earnings', 'settings', 'logs'].includes(
+      ['overview', 'professionals', 'promotions', 'customers', 'marketplace', 'deals', 'workdone', 'closeddeals', 'completedjobs', 'earnings', 'settings', 'logs'].includes(
         paramTab
       )
     ) {
@@ -390,7 +391,8 @@ export function AdminDashboardPage() {
     },
     {
       label: 'Completed Jobs',
-      value: jobs.filter((j) => j.status === 'completed').length,
+      value: new Set(bookings.filter((b) => b.status === 'completed').map((b) => b.jobId)).size + new Set(workDoneReports.map((r) => r.requestId)).size,
+      onClick: () => switchTab('completedjobs'),
     },
     {
       label: 'Active Bookings',
@@ -423,6 +425,13 @@ export function AdminDashboardPage() {
       return bTime - aTime;
     });
   const closedBookings = bookings.filter((booking) => booking.status === 'completed');
+  const uniqueCompletedBookings = Array.from(new Map(closedBookings.map((booking) => [booking.jobId, booking])).values());
+  const uniqueCompletedReports = Array.from(new Map(workDoneReports.map((report) => [report.requestId, report])).values());
+  const completedDealCount = uniqueCompletedBookings.length + uniqueCompletedReports.length;
+  const completedCategoryCounts = [...uniqueCompletedBookings.map((b) => b.categoryName || 'Uncategorised'), ...uniqueCompletedReports.map((r) => jobs.find((j) => j.id === r.jobId)?.categoryName || 'Legacy / Uncategorized')].reduce<Record<string, number>>((counts, category) => {
+    counts[category] = (counts[category] || 0) + 1;
+    return counts;
+  }, {});
   const workerEarnings = professionals.map((worker) => {
     const bookingEarnings = closedBookings.filter((booking) => booking.professionalId === worker.userId);
     const chatEarnings = workDoneReports.filter((report) => report.professionalId === worker.userId);
@@ -489,7 +498,7 @@ export function AdminDashboardPage() {
             <section className="space-y-6">
               <div className="grid grid-cols-2 sm:grid-cols-3 lg:grid-cols-5 gap-4 tabular-nums">
                 {stats.map((s) => (
-                  <div key={s.label} className="bc-surface rounded-2xl p-4 space-y-1">
+                  <div key={s.label} onClick={s.onClick} className={`bc-surface rounded-2xl p-4 space-y-1 ${s.onClick ? 'cursor-pointer hover:border-[#4DA3FF]/60' : ''}`}>
                     <p className="text-xs text-[var(--bc-text-secondary)]">{s.label}</p>
                     <p className={`text-2xl font-bold ${s.accent || 'text-[var(--bc-text-primary)]'}`}>
                       {s.value}
@@ -996,6 +1005,11 @@ export function AdminDashboardPage() {
                   })}
                 </div>
               ))}
+            </section>
+          ) : tab === 'completedjobs' ? (
+            <section className="bc-surface rounded-2xl p-4 sm:p-6 space-y-4">
+              <div><h2 className="text-xl font-bold text-[var(--bc-text-primary)]">Completed Jobs by Category</h2><p className="mt-1 text-xs text-[var(--bc-text-secondary)]">Verified completed bookings and chat deals grouped by service category.</p></div>
+              {Object.keys(completedCategoryCounts).length === 0 ? <p className="py-5 text-sm text-[var(--bc-text-secondary)]">No completed jobs yet.</p> : <div className="grid gap-3 sm:grid-cols-2 lg:grid-cols-3">{Object.entries(completedCategoryCounts).sort(([, a], [, b]) => b - a).map(([category, count]) => <div key={category} className="rounded-xl border border-[var(--bc-border)] bg-[var(--bc-bg-card)] p-4"><p className="text-sm font-semibold text-[var(--bc-text-primary)]">{category}</p><p className="mt-1 text-2xl font-bold text-[#00B96B]">{count}</p><p className="text-xs text-[var(--bc-text-secondary)]">completed job{count === 1 ? '' : 's'}</p></div>)}</div>}
             </section>
           ) : tab === 'closeddeals' ? (
             <section className="bc-surface min-w-0 overflow-hidden rounded-2xl p-4 sm:p-6 space-y-4">

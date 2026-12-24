@@ -1,6 +1,7 @@
 import React, { useEffect, useMemo, useState } from 'react';
-import { MessageSquare, Search } from 'lucide-react';
+import { Loader2, MessageSquare, Search } from 'lucide-react';
 import { useAuth } from '../context/AuthContext';
+import { useLocation } from 'react-router-dom';
 import { useMarketplace } from '../context/MarketplaceContext';
 import { useLocale } from '../context/LocaleContext';
 import { ChatWindowContent } from '../components/chat/ChatWindowContent';
@@ -13,12 +14,14 @@ export function ChatsPage() {
   const { firebaseUser } = useAuth();
   const {
     conversations,
+    conversationsReady,
     openExistingConversation,
     activeMobileConversationId,
     setActiveMobileConversationId,
   } = useMarketplace();
   const [selectedId, setSelectedId] = useState<string | null>(activeMobileConversationId);
   const [search, setSearch] = useState('');
+  const location = useLocation();
 
   useEffect(() => {
     if (activeMobileConversationId) {
@@ -26,11 +29,21 @@ export function ChatsPage() {
     }
   }, [activeMobileConversationId]);
 
+  useEffect(() => {
+    const conversationId = (location.state as { conversationId?: string } | null)?.conversationId;
+    if (conversationId) {
+      setSelectedId(conversationId);
+      openExistingConversation(conversationId);
+      window.history.replaceState({}, document.title, window.location.pathname);
+    }
+  }, [location.state, openExistingConversation]);
+
   const uid = firebaseUser?.uid || '';
 
   const filtered = useMemo(() => {
     const q = search.trim().toLowerCase();
     return conversations.filter((c) => {
+      if (c.status === 'closed') return false;
       const peer = c.customerId === uid ? c.professionalName : c.customerName;
       return !q || peer.toLowerCase().includes(q) || c.lastMessage.toLowerCase().includes(q);
     });
@@ -38,6 +51,10 @@ export function ChatsPage() {
 
   const activeConversation =
     conversations.find((c) => c.id === selectedId) || null;
+
+  if (!conversationsReady) {
+    return <div className="flex min-h-[260px] items-center justify-center gap-2 text-sm text-[var(--bc-text-secondary)]"><Loader2 className="h-4 w-4 animate-spin" /> Loading conversations...</div>;
+  }
 
   if (conversations.length === 0) {
     return (
@@ -92,6 +109,7 @@ export function ChatsPage() {
               const peerName = isCustomer ? conv.professionalName : conv.customerName;
               const peerPhoto = isCustomer ? conv.professionalPhoto : conv.customerPhoto;
               const unread = conv.unreadBy?.[uid] || 0;
+              const jobLabel = conv.jobTitle || 'General conversation';
               const active = conv.id === activeConversation?.id;
 
               return (
@@ -124,6 +142,7 @@ export function ChatsPage() {
                         {formatRelativeTime(conv.lastMessageAt)}
                       </span>
                     </div>
+                    <p className="mt-0.5 text-[11px] font-medium text-[#4DA3FF] truncate">{peerName} &gt; {jobLabel}</p>
                     <div className="flex items-center justify-between gap-2 mt-0.5">
                       <p className="text-xs text-[var(--bc-text-secondary)] truncate">
                         {conv.lastMessage}

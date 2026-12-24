@@ -1,6 +1,7 @@
 import {
   addDoc,
   arrayUnion,
+  writeBatch,
   collection,
   doc,
   getDoc,
@@ -21,13 +22,11 @@ import { handleFirestoreError, OperationType } from '../firebase/errors';
 import { ChatMessage, Conversation } from '../../types/marketplace';
 import { sanitizeText, VALIDATION_LIMITS } from '../../utils/validation';
 import { createNotification } from '../notifications/notificationService';
+import { getJobStatus } from '../jobs/jobService';
 
 export function buildConversationId(customerId: string, professionalId: string, jobId?: string): string {
   const participants = [customerId, professionalId].sort().join('__');
-  // Keep one conversation per customer/worker pair. Job-specific document IDs
-  // were rejected by the deployed conversation rules and caused chat creation
-  // to fail from job cards.
-  return participants;
+  return `${participants}${jobId ? `__job_${jobId}` : ''}`;
 }
 
 function normalizeParticipantName(rawName: string | undefined, fallback: string): string {
@@ -54,6 +53,11 @@ export async function ensureConversation(params: {
     const cleanCustomerPhoto = sanitizeText(params.customerPhoto || '', 1000).trim();
     const cleanProfessionalPhoto = sanitizeText(params.professionalPhoto || '', 1000).trim();
     const cleanJobId = (params.jobId || '').trim();
+    let jobTitle = '';
+    if (cleanJobId) {
+      const jobSnap = await getDoc(doc(db, 'jobs', cleanJobId));
+      jobTitle = String(jobSnap.data()?.title || '').trim();
+    }
 
     const payload: Record<string, unknown> = {
       participantIds: [params.customerId, params.professionalId],
@@ -69,6 +73,7 @@ export async function ensureConversation(params: {
       },
       createdAt: serverTimestamp(),
       updatedAt: serverTimestamp(),
+      status: 'active',
     };
 
     if (cleanCustomerPhoto) {
@@ -79,6 +84,7 @@ export async function ensureConversation(params: {
     }
     if (cleanJobId) {
       payload.jobId = cleanJobId;
+      if (jobTitle) payload.jobTitle = jobTitle;
     }
     await setDoc(ref, payload, { merge: true });
     const created = await getDoc(ref);
@@ -116,7 +122,7 @@ export function subscribeUserConversations(
           ...(d.data() as Omit<Conversation, 'id'>),
         }));
         list.sort((a, b) => timestampMillis(b.lastMessageAt) - timestampMillis(a.lastMessageAt));
-        onData(list);
+        void hydrateConversationJobTitles(list, onData);
       }, (fallbackError) => handleFirestoreError(fallbackError, OperationType.LIST, path));
     }
     handleFirestoreError(error, OperationType.LIST, path);
@@ -128,10 +134,25 @@ export function subscribeUserConversations(
         id: d.id,
         ...(d.data() as Omit<Conversation, 'id'>),
       }));
-      onData(list);
+      void hydrateConversationJobTitles(list, onData);
     },
     handleSnapshotError
   );
+}
+
+async function hydrateConversationJobTitles(
+  conversations: Conversation[],
+  onData: (conversations: Conversation[]) => void,
+): Promise<void> {
+  const hydrated = await Promise.all(conversations.map(async (conversation) => {
+    if (conversation.jobTitle || !conversation.jobId) return conversation;
+    try {
+      const jobSnap = await getDoc(doc(db, 'jobs', conversation.jobId));
+      const title = String(jobSnap.data()?.title || '').trim();
+      return title ? { ...conversation, jobTitle: title } : conversation;
+    } catch { return conversation; }
+  }));
+  onData(hydrated);
 }
 
 function timestampMillis(value: unknown): number {
@@ -202,6 +223,12 @@ export async function sendChatMessage(params: {
     if (isOffer && (!Number.isFinite(params.offerAmount) || params.offerAmount! <= 0 || params.offerAmount! > 1000000)) {
       throw new Error('Offer amount must be between €0.01 and €1,000,000.');
     }
+    if (isOffer && params.conversation.jobId) {
+      const jobStatus = await getJobStatus(params.conversation.jobId);
+      if (!jobStatus || !['open', 'quoted', 'booked'].includes(jobStatus)) {
+        throw new Error('This job is already completed or closed. Start a new job to make another deal.');
+      }
+    }
 
     const otherParticipant = params.conversation.participantIds.find(
       (id) => id !== params.senderId
@@ -228,6 +255,7 @@ export async function sendChatMessage(params: {
         } : {}),
       } : {}),
       readBy: [params.senderId],
+      seenBy: [],
       createdAt: serverTimestamp(),
     });
 
@@ -268,6 +296,12 @@ export async function respondToDealOffer(params: {
   const otherParticipant = conversation.participantIds.find((id) => id !== userId);
   const messagePath = `conversations/${conversation.id}/messages/${messageId}`;
   try {
+    if (conversation.jobId) {
+      const jobStatus = await getJobStatus(conversation.jobId);
+      if (!jobStatus || !['open', 'quoted', 'booked'].includes(jobStatus)) {
+        throw new Error('This job is already completed or closed.');
+      }
+    }
     await updateDoc(doc(db, messagePath), {
       offerStatus: decision,
       respondedAt: serverTimestamp(),
@@ -301,14 +335,36 @@ export async function respondToDealOffer(params: {
   }
 }
 
-export async function markConversationRead(conversationId: string, userId: string): Promise<void> {
+export async function markConversationRead(conversationId: string, userId: string, receivedMessageIds: string[] = []): Promise<void> {
   const path = `conversations/${conversationId}`;
   try {
-    await updateDoc(doc(db, 'conversations', conversationId), {
+    const messagesSnap = receivedMessageIds.length
+      ? null
+      : await getDocs(query(collection(db, `${path}/messages`), limit(100)));
+    const batch = writeBatch(db);
+    if (messagesSnap) messagesSnap.docs.forEach((message) => {
+      const data = message.data() as Partial<ChatMessage>;
+      if (data.senderId && data.senderId !== userId && !data.seenBy?.includes(userId)) batch.update(message.ref, { seenBy: arrayUnion(userId) });
+    });
+    for (const messageId of receivedMessageIds) {
+      batch.update(doc(db, `${path}/messages/${messageId}`), { seenBy: arrayUnion(userId) });
+    }
+    batch.update(doc(db, 'conversations', conversationId), {
       [`unreadBy.${userId}`]: 0,
       updatedAt: serverTimestamp(),
     });
+    await batch.commit();
   } catch {
     // Non-blocking read receipt reset
+  }
+}
+
+export async function updateConversationPresence(conversationId: string, userId: string): Promise<void> {
+  try {
+    await updateDoc(doc(db, 'conversations', conversationId), {
+      [`presence.${userId}`]: serverTimestamp(),
+    });
+  } catch {
+    // Presence is best-effort and must never block chat.
   }
 }

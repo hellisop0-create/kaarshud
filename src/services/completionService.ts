@@ -21,6 +21,11 @@ export async function reportWorkCompleted(params: {
   const conversationSnap = await getDoc(doc(db, 'conversations', params.conversationId));
   const jobId = params.jobId || conversationSnap.data()?.jobId as string | undefined;
   if (jobId) await updateJobStatus(jobId, 'completed');
+  await updateDoc(doc(db, 'conversations', params.conversationId), {
+    status: 'closed',
+    lastMessage: 'Job completed — conversation closed',
+    updatedAt: serverTimestamp(),
+  });
   await createNotification({
     userId: params.customerId,
     type: 'review_worker_reminder',

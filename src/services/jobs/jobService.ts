@@ -213,3 +213,20 @@ export async function updateJobStatus(jobId: string, status: JobStatus): Promise
     handleFirestoreError(error, OperationType.UPDATE, path);
   }
 }
+
+export async function getJobStatus(jobId?: string): Promise<JobStatus | null> {
+  if (!jobId) return null;
+  try {
+    const snap = await getDoc(doc(db, 'jobs', jobId));
+    return snap.exists() ? (snap.data().status as JobStatus) : null;
+  } catch {
+    return null;
+  }
+}
+
+export async function getJobRequest(jobId: string): Promise<JobRequest | null> {
+  try {
+    const snap = await getDoc(doc(db, 'jobs', jobId));
+    return snap.exists() ? { id: snap.id, ...(snap.data() as Omit<JobRequest, 'id'>) } : null;
+  } catch { return null; }
+}
