@@ -39,6 +39,10 @@ export function BrandWordmark({
         <img
           src={theme === 'light' ? '/kaarshud-logo-light.png' : '/kaarshud-logo.png'}
           alt="Kaarshud"
+          width="160"
+          height="40"
+          fetchPriority="high"
+          loading="eager"
           decoding="async"
           className={size === 'sm' ? 'h-10 w-auto' : 'h-12 w-auto'}
         />
