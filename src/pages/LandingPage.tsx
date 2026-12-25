@@ -1,4 +1,4 @@
-import React, { useCallback, useDeferredValue, useEffect, useMemo, useState } from 'react';
+import React, { useCallback, useDeferredValue, useEffect, useMemo, useRef, useState } from 'react';
 import { Link, useNavigate } from 'react-router-dom';
 import { Search, X, Briefcase, ArrowRight, Plus } from 'lucide-react';
 import { useAuth } from '../context/AuthContext';
@@ -30,6 +30,7 @@ export function LandingPage() {
   const [jobs, setJobs] = useState<JobRequest[]>([]);
   const [myQuotes, setMyQuotes] = useState<Quote[]>([]);
   const [loading, setLoading] = useState(true);
+  const hasLoadedJobs = useRef(false);
   const [expandedJobId, setExpandedJobId] = useState<string | null>(null);
   const [chatLoadingJobId, setChatLoadingJobId] = useState<string | null>(null);
   const [quoteModalJob, setQuoteModalJob] = useState<JobRequest | null>(null);
@@ -46,7 +47,7 @@ export function LandingPage() {
   const canShowClientActions = roleReady && !isWorker;
 
   const loadJobs = useCallback(async () => {
-    setLoading(true);
+    if (!hasLoadedJobs.current) setLoading(true);
     try {
       const openJobs = await listPublicOpenJobs(30);
       setJobs(openJobs);
@@ -59,6 +60,7 @@ export function LandingPage() {
     } catch {
       setJobs([]);
     } finally {
+      hasLoadedJobs.current = true;
       setLoading(false);
     }
   }, [firebaseUser?.uid, isApprovedPro]);
