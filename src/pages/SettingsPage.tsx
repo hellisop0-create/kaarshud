@@ -19,8 +19,16 @@ export function SettingsPage() {
     setError('');
     const result = await requestPushPermissionAndToken();
     if (result.token) {
-      if (firebaseUser?.uid) await savePushToken(firebaseUser.uid, result.token);
-      setNotice('Browser notifications are enabled.');
+      if (!firebaseUser?.uid) {
+        setError('Please sign in before enabling browser notifications.');
+        return;
+      }
+      try {
+        await savePushToken(firebaseUser.uid, result.token);
+        setNotice('Browser notifications are enabled.');
+      } catch {
+        setError('Permission was granted, but the push token could not be saved. Please try again.');
+      }
     } else setError(result.reason || 'Notifications could not be enabled.');
   };
 

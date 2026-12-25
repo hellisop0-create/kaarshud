@@ -7,6 +7,7 @@ import {
   onSnapshot,
   query,
   serverTimestamp,
+  setDoc,
   updateDoc,
   where,
   Unsubscribe,
@@ -121,9 +122,5 @@ export async function requestPushPermissionAndToken(): Promise<{
 }
 
 export async function savePushToken(userId: string, token: string): Promise<void> {
-  try {
-    await updateDoc(doc(db, 'users', userId), { fcmTokens: arrayUnion(token) });
-  } catch {
-    // Push registration must never interrupt the user's main flow.
-  }
+  await setDoc(doc(db, 'users', userId), { fcmTokens: arrayUnion(token) }, { merge: true });
 }
