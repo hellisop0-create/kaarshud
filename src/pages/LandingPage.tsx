@@ -181,7 +181,7 @@ export function LandingPage() {
               {t('Find trusted professionals, compare quotes, and get your next project moving.')}
             </p>
           </div>
-          <div className="min-h-12">
+          <div className={!roleReady ? 'min-h-12' : undefined}>
           {!roleReady ? (
             <div className="flex gap-2.5 pt-1" aria-label={t('Loading...')}>
               <span className="h-11 w-36 animate-pulse rounded-xl bg-white/20" />
@@ -252,7 +252,7 @@ export function LandingPage() {
         )}
       </div>
 
-      <section aria-labelledby="featured-services-heading" className="min-h-[252px] space-y-3">
+      {(canShowClientActions || !roleReady) && <section aria-labelledby="featured-services-heading" className="min-h-[252px] space-y-3">
           {canShowClientActions && featuredCategories.length > 0 && <>
           <div className="flex items-end justify-between gap-3">
             <div>
@@ -302,7 +302,7 @@ export function LandingPage() {
             ))}
           </div>
           </>}
-      </section>
+      </section>}
 
       {/* Marketplace job feed is visible to customers and approved workers. */}
       <section aria-label="Client job posts" className="min-h-[360px] space-y-3">
