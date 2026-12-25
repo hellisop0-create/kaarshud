@@ -159,10 +159,17 @@ export function LandingPage() {
     <div className="max-w-[1120px] mx-auto px-3.5 sm:px-6 pt-3 sm:pt-5 pb-8 space-y-7 sm:space-y-9">
       <section className="relative isolate overflow-hidden rounded-3xl border border-[var(--bc-border)] bg-[#10151f] p-5 sm:p-8">
         <div aria-hidden="true" className="pointer-events-none absolute inset-0 -z-10">
-          <div
-            aria-hidden="true"
-            className="absolute inset-0 bg-cover bg-center opacity-[0.45]"
-            style={{ backgroundImage: `url(${heroImage})`, transform: 'scaleX(-1)' }}
+          <img
+            src={heroImage}
+            alt=""
+            width="1797"
+            height="1200"
+            fetchPriority="high"
+            loading="eager"
+            decoding="async"
+            sizes="(max-width: 1120px) 100vw, 1120px"
+            style={{ transform: 'scaleX(-1)' }}
+            className="absolute inset-0 h-full w-full object-cover opacity-[0.45]"
           />
           <div className="absolute inset-0 bg-gradient-to-r from-[#10151f]/95 via-[#10151f]/80 to-[#10151f]/60" />
         </div>
