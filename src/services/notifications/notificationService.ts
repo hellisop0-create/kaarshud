@@ -93,6 +93,12 @@ export async function requestPushPermissionAndToken(): Promise<{
   token: string | null;
   reason?: string;
 }> {
+  if (!('Notification' in window) || !('serviceWorker' in navigator)) {
+    return { supported: false, token: null, reason: 'Browser push notifications are not supported here.' };
+  }
+  if (!window.isSecureContext) {
+    return { supported: false, token: null, reason: 'Push notifications require HTTPS or localhost.' };
+  }
   const messaging = await getMessagingIfSupported();
   if (!messaging) {
     return { supported: false, token: null, reason: 'Push messaging is not supported in this browser.' };
@@ -110,7 +116,8 @@ export async function requestPushPermissionAndToken(): Promise<{
     if (permission !== 'granted') {
       return { supported: true, token: null, reason: 'Browser notification permission was denied.' };
     }
-    const token = await getToken(messaging, { vapidKey });
+    const serviceWorkerRegistration = await navigator.serviceWorker.register('/firebase-messaging-sw.js');
+    const token = await getToken(messaging, { vapidKey, serviceWorkerRegistration });
     return { supported: true, token };
   } catch (error) {
     return {
