@@ -36,6 +36,7 @@ import {
   adminSavePlatformSettings,
   adminSeedDefaultCategories,
   adminUpdateUserStatus,
+  adminSendTestBroadcast,
 } from '../../services/admin/adminService';
 import {
   AdminLog,
@@ -1103,6 +1104,7 @@ export function AdminDashboardPage() {
               )}
             </section>
           ) : tab === 'settings' ? (
+            <div className="space-y-5">
             <form onSubmit={handleSaveSettings} className="bc-surface rounded-2xl p-6 space-y-5">
               <h2 className="text-xl font-bold text-[var(--bc-text-primary)]">
                 Platform Matching & Level Configuration
@@ -1207,6 +1209,12 @@ export function AdminDashboardPage() {
                 Save Platform Settings
               </button>
             </form>
+            <section className="bc-surface rounded-2xl p-6 space-y-4">
+              <h2 className="text-xl font-bold text-[var(--bc-text-primary)]">Test browser notifications</h2>
+              <p className="text-sm text-[var(--bc-text-secondary)]">Send a test notification to every user with browser alerts enabled.</p>
+              <button type="button" onClick={async () => { const result = await adminSendTestBroadcast('Kaarshud test alert', 'This browser notification was sent by the admin.'); setStatusNotice(`Test sent to ${result.users} users (${result.tokens} push tokens).`); }} className="bc-btn-primary px-6 py-2.5 min-h-[44px] rounded-xl text-sm font-semibold cursor-pointer">Send test notification to everyone</button>
+            </section>
+            </div>
           ) : (
             <section className="bc-surface rounded-2xl p-6 space-y-4">
               <h2 className="text-xl font-bold text-[var(--bc-text-primary)]">

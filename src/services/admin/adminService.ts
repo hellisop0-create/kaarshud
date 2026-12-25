@@ -35,10 +35,19 @@ import { DEFAULT_PLATFORM_SETTINGS, DEFAULT_SERVICE_CATEGORIES } from '../../con
 import { createNotification } from '../notifications/notificationService';
 import { resolveStorageFileUrl } from '../firebase/storage';
 import { sanitizeText } from '../../utils/validation';
+import { getFunctions, httpsCallable } from 'firebase/functions';
+import { getApps } from 'firebase/app';
 
 export async function adminListWorkCompletionReports(): Promise<WorkCompletionReport[]> {
   const snap = await getDocs(query(collection(db, 'workCompletionReports'), orderBy('createdAt', 'desc'), limit(100)));
   return snap.docs.map((d) => ({ id: d.id, ...(d.data() as Omit<WorkCompletionReport, 'id'>) }));
+}
+
+export async function adminSendTestBroadcast(title: string, body: string): Promise<{ users: number; tokens: number }> {
+  const result = await httpsCallable<{ title: string; body: string }, { users: number; tokens: number }>(
+    getFunctions(getApps()[0]), 'sendTestBroadcast'
+  )({ title, body });
+  return result.data;
 }
 
 export async function getPlatformSettings(): Promise<PlatformSettings> {

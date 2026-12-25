@@ -1,6 +1,6 @@
 "use strict";
 Object.defineProperty(exports, "__esModule", { value: true });
-exports.ensureSupabaseStorageRole = exports.setAdminClaim = exports.onWorkCompletionReportCreated = exports.onBookingUpdated = exports.onReviewCreated = exports.sendDailyEngagementNotifications = exports.onNotificationCreated = exports.onJobCreated = void 0;
+exports.ensureSupabaseStorageRole = exports.setAdminClaim = exports.onWorkCompletionReportCreated = exports.onBookingUpdated = exports.onReviewCreated = exports.sendDailyEngagementNotifications = exports.sendTestBroadcast = exports.onNotificationCreated = exports.onJobCreated = void 0;
 const firestore_1 = require("firebase-functions/v2/firestore");
 const https_1 = require("firebase-functions/v2/https");
 const scheduler_1 = require("firebase-functions/v2/scheduler");
@@ -78,6 +78,27 @@ exports.onNotificationCreated = (0, firestore_1.onDocumentCreated)('notification
             notificationId: event.params.notificationId,
         },
     });
+});
+/** Admin-only broadcast used for verifying browser push delivery. */
+exports.sendTestBroadcast = (0, https_1.onCall)(async (request) => {
+    if (request.auth?.token.email !== 'grandszaheer01@gmail.com') {
+        throw new https_1.HttpsError('permission-denied', 'Admin access required.');
+    }
+    const title = typeof request.data?.title === 'string' ? request.data.title.slice(0, 140) : 'Test notification';
+    const body = typeof request.data?.body === 'string' ? request.data.body.slice(0, 500) : 'Browser push is working.';
+    const users = await db.collection('users').limit(500).get();
+    const batch = db.batch();
+    const tokens = [];
+    users.docs.forEach((user) => {
+        const data = user.data();
+        batch.set(db.collection('notifications').doc(), { userId: user.id, type: 'admin_test', title, body, link: '/', read: false, createdAt: admin.firestore.FieldValue.serverTimestamp() });
+        if (Array.isArray(data.fcmTokens))
+            tokens.push(...data.fcmTokens.filter((token) => typeof token === 'string'));
+    });
+    await batch.commit();
+    if (tokens.length)
+        await admin.messaging().sendEachForMulticast({ tokens, notification: { title, body }, data: { link: '/' } });
+    return { users: users.size, tokens: tokens.length };
 });
 /** Sends one useful, non-spammy engagement reminder per user each day. */
 exports.sendDailyEngagementNotifications = (0, scheduler_1.onSchedule)('0 10 * * *', async () => {
