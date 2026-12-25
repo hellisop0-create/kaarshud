@@ -252,8 +252,8 @@ export function LandingPage() {
         )}
       </div>
 
-      {(canShowClientActions || !roleReady) && <section aria-labelledby="featured-services-heading" className="min-h-[252px] space-y-3">
-          {canShowClientActions && featuredCategories.length > 0 && <>
+      {canShowClientActions && featuredCategories.length > 0 && <section aria-labelledby="featured-services-heading" className="space-y-3">
+          <>
           <div className="flex items-end justify-between gap-3">
             <div>
               <p className="text-xs font-medium uppercase tracking-[0.12em] text-[var(--bc-text-secondary)]">
@@ -301,7 +301,7 @@ export function LandingPage() {
               </Link>
             ))}
           </div>
-          </>}
+          </>
       </section>}
 
       {/* Marketplace job feed is visible to customers and approved workers. */}
