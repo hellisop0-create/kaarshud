@@ -19,7 +19,7 @@ import heroImage from '../assets/images/hero_blue_collor_1797311884061.jpg';
 
 export function LandingPage() {
   const { t } = useLocale();
-  const { firebaseUser, userProfile, professionalProfile, loadingProfile } = useAuth();
+  const { firebaseUser, userProfile, professionalProfile, authReady, loadingProfile } = useAuth();
   const { categories, openChatWithParticipant, openLoginRequiredModal } = useMarketplace();
   const navigate = useNavigate();
 
@@ -42,7 +42,8 @@ export function LandingPage() {
 
   const isApprovedPro = professionalProfile?.status === 'approved';
   const isWorker = userProfile?.role === 'professional' || Boolean(professionalProfile);
-  const canShowClientActions = !firebaseUser || (!loadingProfile && !isWorker);
+  const roleReady = authReady && (!firebaseUser || !loadingProfile);
+  const canShowClientActions = roleReady && !isWorker;
 
   const loadJobs = useCallback(async () => {
     setLoading(true);
@@ -156,7 +157,11 @@ export function LandingPage() {
     <div className="max-w-[1120px] mx-auto px-3.5 sm:px-6 pt-3 sm:pt-5 pb-8 space-y-7 sm:space-y-9">
       <section className="relative isolate overflow-hidden rounded-3xl border border-[var(--bc-border)] bg-[#10151f] p-5 sm:p-8">
         <div aria-hidden="true" className="pointer-events-none absolute inset-0 -z-10">
-          <img src={heroImage} alt="" fetchPriority="high" decoding="async" style={{ transform: 'scaleX(-1)' }} className="absolute inset-0 h-full w-full object-cover opacity-[0.45]" />
+          <div
+            aria-hidden="true"
+            className="absolute inset-0 bg-cover bg-center opacity-[0.45]"
+            style={{ backgroundImage: `url(${heroImage})`, transform: 'scaleX(-1)' }}
+          />
           <div className="absolute inset-0 bg-gradient-to-r from-[#10151f]/95 via-[#10151f]/80 to-[#10151f]/60" />
         </div>
         <div
@@ -176,10 +181,16 @@ export function LandingPage() {
               {t('Find trusted professionals, compare quotes, and get your next project moving.')}
             </p>
           </div>
-          {canShowClientActions && <div className="flex flex-wrap gap-2.5 pt-1">
+          <div className="min-h-12">
+          {!roleReady ? (
+            <div className="flex gap-2.5 pt-1" aria-label={t('Loading...')}>
+              <span className="h-11 w-36 animate-pulse rounded-xl bg-white/20" />
+              <span className="h-11 w-32 animate-pulse rounded-xl bg-white/10" />
+            </div>
+          ) : canShowClientActions ? <div className="grid w-full max-w-md grid-cols-2 gap-2 pt-1">
             <Link
               to="/explore"
-              className="bc-btn-primary inline-flex min-h-11 items-center justify-center gap-2 rounded-xl px-4 py-2.5 text-sm font-semibold"
+              className="bc-btn-primary inline-flex min-h-11 min-w-0 w-full items-center justify-center gap-1.5 rounded-xl px-2 py-2.5 text-xs font-semibold whitespace-nowrap sm:gap-2 sm:px-3 sm:text-sm"
             >
               {t('Explore services')}
               <ArrowRight className="h-4 w-4" aria-hidden="true" />
@@ -187,12 +198,13 @@ export function LandingPage() {
             <button
               type="button"
               onClick={handlePostJob}
-              className="bc-btn-secondary inline-flex min-h-11 items-center justify-center gap-2 rounded-xl px-4 py-2.5 text-sm font-semibold cursor-pointer"
+              className="bc-btn-secondary inline-flex min-h-11 min-w-0 w-full items-center justify-center gap-1.5 rounded-xl border border-[#4DA3FF]/60 bg-[#172436]/85 px-2 py-2.5 text-xs font-semibold whitespace-nowrap sm:gap-2 sm:px-3 sm:text-sm cursor-pointer"
             >
               <Plus className="h-4 w-4" aria-hidden="true" />
               {t('Post a job')}
             </button>
-          </div>}
+          </div> : null}
+          </div>
         </div>
       </section>
 
@@ -240,8 +252,8 @@ export function LandingPage() {
         )}
       </div>
 
-      {canShowClientActions && featuredCategories.length > 0 && (
-        <section aria-labelledby="featured-services-heading" className="space-y-3">
+      <section aria-labelledby="featured-services-heading" className="min-h-[252px] space-y-3">
+          {canShowClientActions && featuredCategories.length > 0 && <>
           <div className="flex items-end justify-between gap-3">
             <div>
               <p className="text-xs font-medium uppercase tracking-[0.12em] text-[var(--bc-text-secondary)]">
@@ -289,11 +301,11 @@ export function LandingPage() {
               </Link>
             ))}
           </div>
-        </section>
-      )}
+          </>}
+      </section>
 
       {/* Marketplace job feed is visible to customers and approved workers. */}
-      <section aria-label="Client job posts" className="space-y-3">
+      <section aria-label="Client job posts" className="min-h-[360px] space-y-3">
         <div className="flex items-end justify-between gap-3">
           <div>
             <p className="text-xs font-medium uppercase tracking-[0.12em] text-[var(--bc-text-secondary)]">

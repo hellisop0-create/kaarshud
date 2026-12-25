@@ -4,7 +4,7 @@ import { Link } from 'react-router-dom';
 import { useAuth } from '../context/AuthContext';
 import { useLocale } from '../context/LocaleContext';
 import { useTheme } from '../context/ThemeContext';
-import { requestPushPermissionAndToken } from '../services/notifications/notificationService';
+import { requestPushPermissionAndToken, savePushToken } from '../services/notifications/notificationService';
 import { sendPasswordReset } from '../services/auth/authService';
 import { CustomSelect } from '../components/common/CustomSelect';
 
@@ -18,8 +18,10 @@ export function SettingsPage() {
   const enablePush = async () => {
     setError('');
     const result = await requestPushPermissionAndToken();
-    if (result.token) setNotice('Browser notifications are enabled.');
-    else setError(result.reason || 'Notifications could not be enabled.');
+    if (result.token) {
+      if (firebaseUser?.uid) await savePushToken(firebaseUser.uid, result.token);
+      setNotice('Browser notifications are enabled.');
+    } else setError(result.reason || 'Notifications could not be enabled.');
   };
 
   const recoverAccount = async () => {

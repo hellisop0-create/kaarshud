@@ -2,7 +2,7 @@ import React from 'react';
 
 export function CardSkeleton({ rows = 3 }: { rows?: number }) {
   return (
-    <div className="bc-surface rounded-2xl p-5 space-y-3 animate-pulse">
+    <div className="bc-surface min-h-[300px] rounded-2xl p-5 space-y-3 animate-pulse">
       <div className="h-4 w-1/3 rounded-md bg-[var(--bc-bg-elevated)]" />
       {Array.from({ length: rows }).map((_, i) => (
         <div key={i} className="h-3.5 w-full rounded-md bg-[var(--bc-bg-elevated)]" />
